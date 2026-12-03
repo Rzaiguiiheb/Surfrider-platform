@@ -45,9 +45,9 @@ describe("offline report persistence", () => {
 
     expect(reports).toHaveLength(1);
     expect(outbox).toHaveLength(1);
-    expect(reports[0].payload).toEqual(payload);
-    expect(outbox[0].payload).toEqual(payload);
-    expect(outbox[0].attempts).toBe(0);
+    expect(reports[0]!.payload).toEqual(payload);
+    expect(outbox[0]!.payload).toEqual(payload);
+    expect(outbox[0]!.attempts).toBe(0);
   });
 
   it("isolates records between accounts and rejects duplicate IDs per account", async () => {
@@ -107,7 +107,7 @@ describe("offline report persistence", () => {
     await markReportSyncing("account-a", "report-1", database);
 
     expect(await recoverInterruptedSync("account-a", database)).toBe(1);
-    expect((await listLocalReports("account-a", database))[0].syncStatus).toBe("pending");
+    expect((await listLocalReports("account-a", database))[0]!.syncStatus).toBe("pending");
     expect(await listOutbox("account-a", database)).toHaveLength(1);
   });
 
