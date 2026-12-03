@@ -12,12 +12,41 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ocean
+          POSTGRES_PASSWORD: ocean_test
+          POSTGRES_DB: ocean
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ocean"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ocean:ocean_test@localhost:5432/ocean
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
       - run: npm install -g npm@11.6.2
-      - run: npm ci
+      - name: Install dependencies (bootstrap until lockfile committed)
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --package-lock-only && npm ci; fi
       - run: npm run check
+      - name: API smoke test
+        run: |
+          npm run start -w @ocean-pulse/api > /tmp/ocean-api.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/ocean-api.log' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://localhost:3001/health/live
+          curl --fail http://localhost:3001/health/ready
       - run: git diff --exit-code -- package-lock.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-lockfile
+          path: package-lock.json
+
