@@ -1,0 +1,222 @@
+import Dexie, { type Table } from "dexie";
+
+export type LocalSyncStatus = "pending" | "syncing" | "synced" | "failed";
+
+/**
+ * Persistence metadata only. The payload is deliberately opaque here:
+ * packages/shared owns the eventual API wire contract.
+ */
+export interface LocalReport<TPayload = unknown> {
+  accountId: string;
+  clientReportId: string;
+  payload: TPayload;
+  syncStatus: LocalSyncStatus;
+  createdAt: string;
+  serverId?: string;
+  lastError?: string;
+}
+
+export interface OutboxOperation<TPayload = unknown> {
+  accountId: string;
+  clientReportId: string;
+  payload: TPayload;
+  attempts: number;
+  createdAt: string;
+  retryAfter?: string;
+}
+
+type CompoundKey = [string, string];
+
+class OceanPulseDatabase extends Dexie {
+  reports!: Table<LocalReport, CompoundKey>;
+  outbox!: Table<OutboxOperation, CompoundKey>;
+
+  constructor(name = "ocean-pulse") {
+    super(name);
+    this.version(1).stores({
+      reports:
+        "&[accountId+clientReportId], accountId, [accountId+syncStatus], createdAt",
+      outbox:
+        "&[accountId+clientReportId], accountId, [accountId+retryAfter], createdAt",
+    });
+  }
+}
+
+export const offlineDatabase = new OceanPulseDatabase();
+
+function requireIdentity(accountId: string, clientReportId: string): void {
+  if (!accountId.trim()) throw new Error("An authenticated account is required.");
+  if (!clientReportId.trim()) throw new Error("clientReportId is required.");
+}
+
+/**
+ * Persist the local report and its immutable outbox snapshot atomically.
+ * A duplicate key is rejected rather than overwriting a submitted report.
+ */
+export async function saveReportOffline<TPayload>(
+  accountId: string,
+  clientReportId: string,
+  payload: TPayload,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  requireIdentity(accountId, clientReportId);
+  const payloadSnapshot = structuredClone(payload);
+  const createdAt = new Date().toISOString();
+
+  await database.transaction("rw", database.reports, database.outbox, async () => {
+    const key: CompoundKey = [accountId, clientReportId];
+    const existing = await database.reports.get(key);
+    if (existing) {
+      throw new Error("This report ID already exists for this account.");
+    }
+
+    await database.reports.add({
+      accountId,
+      clientReportId,
+      payload: payloadSnapshot,
+      syncStatus: "pending",
+      createdAt,
+    });
+    await database.outbox.add({
+      accountId,
+      clientReportId,
+      payload: structuredClone(payloadSnapshot),
+      attempts: 0,
+      createdAt,
+    });
+  });
+}
+
+export async function listLocalReports<TPayload = unknown>(
+  accountId: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<Array<LocalReport<TPayload>>> {
+  if (!accountId.trim()) return [];
+  const rows = await database.reports.where("accountId").equals(accountId).toArray();
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) as Array<
+    LocalReport<TPayload>
+  >;
+}
+
+export async function listOutbox<TPayload = unknown>(
+  accountId: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<Array<OutboxOperation<TPayload>>> {
+  if (!accountId.trim()) return [];
+  return (await database.outbox
+    .where("accountId")
+    .equals(accountId)
+    .toArray()) as Array<OutboxOperation<TPayload>>;
+}
+
+/** Mark an item in-flight and increment attempts in one local transaction. */
+export async function markReportSyncing(
+  accountId: string,
+  clientReportId: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<boolean> {
+  requireIdentity(accountId, clientReportId);
+  return database.transaction("rw", database.reports, database.outbox, async () => {
+    const key: CompoundKey = [accountId, clientReportId];
+    const report = await database.reports.get(key);
+    const operation = await database.outbox.get(key);
+    if (!report || !operation || report.syncStatus === "synced") return false;
+
+    await database.reports.update(key, { syncStatus: "syncing", lastError: undefined });
+    await database.outbox.update(key, { attempts: operation.attempts + 1 });
+    return true;
+  });
+}
+
+/**
+ * Acknowledge a server response atomically: the local report becomes synced
+ * and its outbox operation is removed together.
+ */
+export async function acknowledgeReport(
+  accountId: string,
+  clientReportId: string,
+  serverId: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  requireIdentity(accountId, clientReportId);
+  if (!serverId.trim()) throw new Error("A server report ID is required.");
+
+  await database.transaction("rw", database.reports, database.outbox, async () => {
+    const key: CompoundKey = [accountId, clientReportId];
+    const report = await database.reports.get(key);
+    if (!report) throw new Error("Cannot acknowledge a report that is not stored locally.");
+
+    await database.reports.update(key, {
+      syncStatus: "synced",
+      serverId,
+      lastError: undefined,
+    });
+    await database.outbox.delete(key);
+  });
+}
+
+/** Retain the operation and return it to a retryable state after transient errors. */
+export async function scheduleReportRetry(
+  accountId: string,
+  clientReportId: string,
+  retryAfter: string,
+  errorMessage: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  requireIdentity(accountId, clientReportId);
+  await database.transaction("rw", database.reports, database.outbox, async () => {
+    const key: CompoundKey = [accountId, clientReportId];
+    const operation = await database.outbox.get(key);
+    if (!operation) return;
+
+    await database.reports.update(key, {
+      syncStatus: "pending",
+      lastError: errorMessage,
+    });
+    await database.outbox.update(key, { retryAfter });
+  });
+}
+
+/** Stop automatic retries for terminal validation/conflict errors; keep data. */
+export async function markReportFailed(
+  accountId: string,
+  clientReportId: string,
+  errorMessage: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  requireIdentity(accountId, clientReportId);
+  await database.transaction("rw", database.reports, async () => {
+    await database.reports.update([accountId, clientReportId], {
+      syncStatus: "failed",
+      lastError: errorMessage,
+    });
+  });
+}
+
+/** Recover work interrupted by a tab close or browser restart. */
+export async function recoverInterruptedSync(
+  accountId: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<number> {
+  if (!accountId.trim()) return 0;
+  return database.transaction("rw", database.reports, async () => {
+    return database.reports
+      .where("[accountId+syncStatus]")
+      .equals([accountId, "syncing"])
+      .modify({ syncStatus: "pending" });
+  });
+}
+
+/** Test helper; production callers should never clear another account's data. */
+export async function deleteAccountData(
+  accountId: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  if (!accountId.trim()) return;
+  await database.transaction("rw", database.reports, database.outbox, async () => {
+    await database.reports.where("accountId").equals(accountId).delete();
+    await database.outbox.where("accountId").equals(accountId).delete();
+  });
+}
+
+export { OceanPulseDatabase };
