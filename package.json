@@ -13,9 +13,12 @@
   "packageManager": "npm@11.6.2",
   "scripts": {
     "dev": "npm run dev -w @ocean-pulse/web",
-    "build": "npm run build -w @ocean-pulse/web",
-    "typecheck": "npm run typecheck -w @ocean-pulse/web",
+    "build": "npm run build -w @ocean-pulse/web && npm run build -w @ocean-pulse/api",
+    "typecheck": "npm run typecheck -w @ocean-pulse/web && npm run typecheck -w @ocean-pulse/api",
     "lint": "npm run lint -w @ocean-pulse/web",
-    "check": "npm run typecheck && npm run lint && npm run build"
+    "check": "npm run db:generate && npm run typecheck && npm run lint && npm test && npm run build",
+    "dev:api": "npm run dev -w @ocean-pulse/api",
+    "db:generate": "npm run db:generate -w @ocean-pulse/api",
+    "test": "npm run test -w @ocean-pulse/web && npm run test -w @ocean-pulse/api"
   }
 }
