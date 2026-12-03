@@ -120,8 +120,9 @@ export async function markReportSyncing(
     const key: CompoundKey = [accountId, clientReportId];
     const report = await database.reports.get(key);
     const operation = await database.outbox.get(key);
-    if (!report || !operation || report.syncStatus === "synced") return false;
+    if (!report || !operation || report.syncStatus !== "pending") return false;
 
+    if (operation.retryAfter && Date.parse(operation.retryAfter) > Date.now()) return false;
     await database.reports.update(key, { syncStatus: "syncing", lastError: undefined });
     await database.outbox.update(key, { attempts: operation.attempts + 1 });
     return true;
