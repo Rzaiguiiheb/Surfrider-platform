@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 function subscribe(callback: () => void) {
   window.addEventListener('online', callback);
   window.addEventListener('offline', callback);
@@ -13,9 +13,11 @@ const features = [
 ] as const;
 export default function App() {
   const online = useSyncExternalStore(subscribe, getOnline, () => true);
+  const [api, setApi] = useState('Not checked');
+  useEffect(() => { if (!online) { setApi('Offline'); return; } const controller = new AbortController(); setApi('Checking'); const timer = window.setTimeout(() => controller.abort(), 4000); fetch('/health/ready', {signal: controller.signal, cache: 'no-store'}).then(async r => { const data = await r.json(); setApi(r.ok && data.status === 'ready' ? 'Ready' : 'Unavailable'); }).catch(() => { if (!controller.signal.aborted) setApi('Unavailable'); }).finally(() => { window.clearTimeout(timer); }); return () => { window.clearTimeout(timer); controller.abort(); }; }, [online]);
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header className="header"><div className="brand"><span aria-hidden="true">≈</span> Ocean Pulse</div><span className="connection" role="status">{online ? 'Network available' : 'Offline'} · API not checked</span></header>
+    <header className="header"><div className="brand"><span aria-hidden="true">≈</span> Ocean Pulse</div><span className="connection" role="status">{online ? 'Network available' : 'Offline'} · API: {api}</span></header>
     <main id="main" tabIndex={-1}>
       <section className="hero"><p className="eyebrow">COASTAL COMPANION</p><h1>Explore the coast.<br/>Protect what matters.</h1><p>One place for ocean awareness, responsible exploration and resilient reporting.</p><span className="tag">Development preview</span></section>
       <section aria-labelledby="features"><h2 id="features">Your coastal toolkit</h2><div className="tiles">{features.map(([number,title,description]) => <article key={number}><span className="number">{number}</span><h3>{title}</h3><p>{description}</p><small>Coming soon</small></article>)}</div></section>
