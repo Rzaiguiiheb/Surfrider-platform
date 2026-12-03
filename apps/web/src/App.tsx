@@ -14,7 +14,7 @@ const features = [
 export default function App() {
   const online = useSyncExternalStore(subscribe, getOnline, () => true);
   const [api, setApi] = useState('Not checked');
-  useEffect(() => { if (!online) { setApi('Offline'); return; } const controller = new AbortController(); setApi('Checking'); const timer = window.setTimeout(() => controller.abort(), 4000); fetch('/health/ready', {signal: controller.signal, cache: 'no-store'}).then(async r => { const data = await r.json(); setApi(r.ok && data.status === 'ready' ? 'Ready' : 'Unavailable'); }).catch(() => { if (!controller.signal.aborted) setApi('Unavailable'); }).finally(() => { window.clearTimeout(timer); }); return () => { window.clearTimeout(timer); controller.abort(); }; }, [online]);
+  useEffect(() => { if (!online) { setApi('Offline'); return; } let active = true; const controller = new AbortController(); setApi('Checking'); const timer = window.setTimeout(() => controller.abort(), 4000); fetch('/health/ready', {signal: controller.signal, cache: 'no-store'}).then(async r => { const data = await r.json(); if (active) setApi(r.ok && data.status === 'ready' ? 'Ready' : 'Unavailable'); }).catch(() => { if (active) setApi('Unavailable'); }).finally(() => { window.clearTimeout(timer); }); return () => { active = false; window.clearTimeout(timer); controller.abort(); }; }, [online]);
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header className="header"><div className="brand"><span aria-hidden="true">≈</span> Ocean Pulse</div><span className="connection" role="status">{online ? 'Network available' : 'Offline'} · API: {api}</span></header>
