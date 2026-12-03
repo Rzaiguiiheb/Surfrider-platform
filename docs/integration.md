@@ -1,0 +1,3 @@
+# M1 integration preview
+
+Node 24.11.1 / npm 11.6.2 (verify pins). From root: `npm install`, `npm run check`. Commit generated root lockfile and use `npm ci` thereafter. Start PostgreSQL with `docker compose up -d`. In PowerShell set `$env:DATABASE_URL='postgresql://ocean:ocean_test@localhost:5432/ocean'`, then `npm run dev:api`. In another terminal run `npm run dev` and open the Vite URL. Health proxy targets port 3001. Credentials are local test only. No report API/auth or network sync yet. CI bootstraps lockfile and runs checks plus API health smoke against PostgreSQL. Local checks NOT RUN: registry DNS unavailable. CI results pending. Source snapshots imported, not history merges; coordinate final PR consolidation.
