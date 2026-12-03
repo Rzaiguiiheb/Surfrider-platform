@@ -1,0 +1,21 @@
+{
+  "name": "ocean-pulse",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11 <12"
+  },
+  "packageManager": "npm@11.6.2",
+  "scripts": {
+    "dev": "npm run dev -w @ocean-pulse/web",
+    "build": "npm run build -w @ocean-pulse/web",
+    "typecheck": "npm run typecheck -w @ocean-pulse/web",
+    "lint": "npm run lint -w @ocean-pulse/web",
+    "check": "npm run typecheck && npm run lint && npm run build"
+  }
+}
