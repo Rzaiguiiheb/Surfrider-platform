@@ -1,0 +1,2 @@
+# Foundation setup
+Use Node 24.11.1 and npm 11.6.2 (candidate pins, verify before merge). From the repository root run `npm install` to generate the missing root lockfile, then `npm ci` and `npm run check`. Commit the generated lockfile before marking the PR ready. Run `npm run dev` and `npm run preview -w @ocean-pulse/web` after build. No nested lockfiles. API PR #11 owns its manifest; coordinate Dexie and test dependencies with #8. VITE_ variables are public. This is a UI shell, not a functional PWA. No clean install/build/lint or browser checks have been executed yet.
