@@ -29,12 +29,27 @@ function client(): Promise<SupabaseClient> {
     return sdk;
   });
 }
+function activateProfile(accountId: string, keepLocal: boolean): void {
+  activeAccount = accountId;
+  remember = keepLocal;
+  rememberProfile(keepLocal ? accountId : null);
+  publish({ accountId, authenticated: true });
+}
+export async function signUp(email: string, password: string): Promise<'signed-in' | 'confirm-email'> {
+  const sdk = await client();
+  const { data, error } = await sdk.auth.signUp({ email, password });
+  if (error || !data.user) throw new Error('Sign-up failed.');
+  if (!data.session) return 'confirm-email';
+  if (data.session.user.id !== data.user.id) throw new Error('Sign-up failed.');
+  activateProfile(data.user.id, false);
+  return 'signed-in';
+}
 export async function signIn(email:string,password:string,keepLocal=false): Promise<string> {
   const sdk=await client();
   const {data,error}=await sdk.auth.signInWithPassword({email,password});
   if(error || !data.user || !data.session || data.session.user.id!==data.user.id) throw new Error('Sign-in failed.');
-  activeAccount=data.user.id; remember=keepLocal; rememberProfile(keepLocal?activeAccount:null);
-  publish({accountId:activeAccount,authenticated:true}); return activeAccount;
+  activateProfile(data.user.id, keepLocal);
+  return data.user.id;
 }
 export async function signOut(): Promise<void> {
   activeAccount=null; remember=false; rememberProfile(null); publish(null);
