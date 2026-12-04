@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190" role="img" aria-labelledby="title">
+<title id="title">SurfQuest wave and surfer logo</title>
+<defs>
+ <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08c9e8"/><stop offset="1" stop-color="#0875c9"/></linearGradient>
+ <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#06386c"/><stop offset=".62" stop-color="#07518a"/><stop offset="1" stop-color="#05b7d7"/></linearGradient>
+</defs>
+<g transform="translate(8 8)">
+ <path d="M139 18C94-1 39 17 18 65-4 114 17 159 60 174c-21-22-25-48-12-75 9-19 23-31 42-39-13 16-18 35-13 52 7 24 28 38 51 35-25-13-29-37-17-57 11-19 32-26 51-16-8-29-34-46-62-40 15-16 30-20 51-16Z" fill="url(#wave)"/>
+ <path d="M24 111c16-25 39-38 67-39-19 15-29 36-26 57 3 21 18 36 40 43-39 5-78-22-81-61Z" fill="#052f61"/>
+ <path d="M67 145c24-26 48-38 78-36-19 8-32 20-42 37 20-7 38-7 57 0-27 23-64 27-93 12Z" fill="url(#wave)"/>
+ <path d="M91 67c10-10 23-13 35-8l13 8-8 10-18-3-10 14-13-5 8-16Z" fill="#052f61"/>
+ <circle cx="116" cy="48" r="10" fill="#052f61"/>
+ <path d="m113 61-17 24 19 10 17-22m-36 14-20 10m39-2 20 15m-29-14 1 25" fill="none" stroke="#052f61" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M9 158c43 24 99 22 142-5" fill="none" stroke="#08bddd" stroke-width="6" stroke-linecap="round"/>
+</g>
+<text x="180" y="119" fill="url(#word)" font-family="Georgia, 'Times New Roman', serif" font-size="91" font-weight="bold" letter-spacing="-4">SurfQuest</text>
+<path d="M180 145c120 18 261 13 422-15-59 34-146 48-240 44-69-3-131-13-182-29Z" fill="url(#wave)" opacity=".95"/>
+</svg>
