@@ -3,37 +3,32 @@ const CACHE_NAME = "ocean-pulse-shell-v1";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg"];
 
 async function precacheProductionChunks(cache) {
-  // Vite build.manifest exposes every entry, including lazy-loaded chunks.
+  let manifest;
   try {
     const response = await fetch("/.vite/manifest.json", { cache: "no-store" });
-    if (response.ok) {
-      const manifest = await response.json();
-      const assets = new Set();
-      for (const entry of Object.values(manifest)) {
-        if (typeof entry.file === "string" && entry.file.startsWith("assets/")) {
-          assets.add("/" + entry.file);
-        }
-        for (const file of entry.css ?? []) {
-          if (typeof file === "string" && file.startsWith("assets/")) assets.add("/" + file);
-        }
-        // Precache small app assets/fonts; selected travel media is added by Prepare my crossing.
-        for (const file of entry.assets ?? []) {
-          if (
-            typeof file === "string" &&
-            file.startsWith("assets/") &&
-            /\.(svg|png|jpe?g|webp|avif|woff2?|ttf|otf)$/i.test(file)
-          ) assets.add("/" + file);
-        }
-      }
-      if (assets.size > 0) {
-        await cache.addAll([...assets]);
-        return;
-      }
-    }
+    if (response.ok) manifest = await response.json();
   } catch {
-    // Fall back to the entry chunks discoverable from the production HTML.
+    manifest = undefined;
   }
 
+  if (manifest && typeof manifest === "object") {
+    const assets = new Set();
+    for (const entry of Object.values(manifest)) {
+      if (typeof entry.file === "string" && entry.file.startsWith("assets/")) {
+        assets.add("/" + entry.file);
+      }
+      for (const file of entry.css ?? []) {
+        if (typeof file === "string" && file.startsWith("assets/")) assets.add("/" + file);
+      }
+    }
+    if (assets.size > 0) {
+      // Fail installation rather than silently activate a partially cached build.
+      await cache.addAll([...assets]);
+      return;
+    }
+  }
+
+  // Fallback for the integration baseline before Vite's manifest is enabled.
   const indexResponse = await cache.match("/index.html");
   if (!indexResponse) throw new Error("Offline app shell is missing.");
   const html = await indexResponse.text();
