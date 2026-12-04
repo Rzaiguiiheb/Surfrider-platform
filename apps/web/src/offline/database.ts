@@ -12,6 +12,7 @@ export interface LocalReport<TPayload = unknown> {
   payload: TPayload;
   syncStatus: LocalSyncStatus;
   createdAt: string;
+  syncStartedAt?: string;
   serverId?: string;
   lastError?: string;
 }
@@ -109,11 +110,15 @@ export async function listOutbox<TPayload = unknown>(
     .toArray()) as Array<OutboxOperation<TPayload>>;
 }
 
-/** Mark an item in-flight and increment attempts in one local transaction. */
+/**
+ * Atomically claim a pending operation. IndexedDB read/write transactions
+ * serialize across tabs, so only one tab can change pending -> syncing.
+ */
 export async function markReportSyncing(
   accountId: string,
   clientReportId: string,
   database: OceanPulseDatabase = offlineDatabase,
+  nowMs = Date.now(),
 ): Promise<boolean> {
   requireIdentity(accountId, clientReportId);
   return database.transaction("rw", database.reports, database.outbox, async () => {
@@ -122,8 +127,12 @@ export async function markReportSyncing(
     const operation = await database.outbox.get(key);
     if (!report || !operation || report.syncStatus !== "pending") return false;
 
-    if (operation.retryAfter && Date.parse(operation.retryAfter) > Date.now()) return false;
-    await database.reports.update(key, { syncStatus: "syncing", lastError: undefined });
+    if (operation.retryAfter && Date.parse(operation.retryAfter) > nowMs) return false;
+    await database.reports.update(key, {
+      syncStatus: "syncing",
+      syncStartedAt: new Date(nowMs).toISOString(),
+      lastError: undefined,
+    });
     await database.outbox.update(key, { attempts: operation.attempts + 1 });
     return true;
   });
@@ -149,6 +158,7 @@ export async function acknowledgeReport(
 
     await database.reports.update(key, {
       syncStatus: "synced",
+      syncStartedAt: undefined,
       serverId,
       lastError: undefined,
     });
@@ -172,9 +182,32 @@ export async function scheduleReportRetry(
 
     await database.reports.update(key, {
       syncStatus: "pending",
+      syncStartedAt: undefined,
       lastError: errorMessage,
     });
     await database.outbox.update(key, { retryAfter });
+  });
+}
+
+/** Pause delivery after 401 without discarding the queued report. */
+export async function releaseReportForAuth(
+  accountId: string,
+  clientReportId: string,
+  errorMessage: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  requireIdentity(accountId, clientReportId);
+  await database.transaction("rw", database.reports, database.outbox, async () => {
+    const key: CompoundKey = [accountId, clientReportId];
+    const operation = await database.outbox.get(key);
+    if (!operation) return;
+
+    await database.reports.update(key, {
+      syncStatus: "pending",
+      syncStartedAt: undefined,
+      lastError: errorMessage,
+    });
+    await database.outbox.update(key, { retryAfter: undefined });
   });
 }
 
@@ -189,22 +222,30 @@ export async function markReportFailed(
   await database.transaction("rw", database.reports, async () => {
     await database.reports.update([accountId, clientReportId], {
       syncStatus: "failed",
+      syncStartedAt: undefined,
       lastError: errorMessage,
     });
   });
 }
 
-/** Recover work interrupted by a tab close or browser restart. */
+/**
+ * Recover only stale in-flight rows. This prevents a second tab starting a
+ * sync pass from resetting another tab's currently active request to pending.
+ */
 export async function recoverInterruptedSync(
   accountId: string,
   database: OceanPulseDatabase = offlineDatabase,
+  nowMs = Date.now(),
+  staleAfterMs = 2 * 60_000,
 ): Promise<number> {
   if (!accountId.trim()) return 0;
+  const staleBefore = nowMs - staleAfterMs;
   return database.transaction("rw", database.reports, async () => {
     return database.reports
       .where("[accountId+syncStatus]")
       .equals([accountId, "syncing"])
-      .modify({ syncStatus: "pending" });
+      .filter((report) => !report.syncStartedAt || Date.parse(report.syncStartedAt) <= staleBefore)
+      .modify({ syncStatus: "pending", syncStartedAt: undefined });
   });
 }
 
