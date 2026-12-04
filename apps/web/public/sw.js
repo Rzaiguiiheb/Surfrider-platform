@@ -1,6 +1,6 @@
 /* Ocean Pulse app-shell cache. Bump this name when changing cache policy. */
-const CACHE_NAME = "ocean-pulse-shell-v8";
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg", "/surfquest-ocean.png", "/surfquest-gear.png", "/surfquest-session.png", "/surfquest-coast.png"];
+const CACHE_NAME = "ocean-pulse-shell-v9";
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg", "/surfquest-ocean.png", "/surfquest-gear.png", "/surfquest-session.png", "/surfquest-coast.png", "/crossing-roulette.webp"];
 
 async function precacheProductionChunks(cache) {
   let manifest;
@@ -81,8 +81,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Production chunks and selected travel assets share the same allowlisted cache.
-  if (url.pathname.startsWith("/assets/")) {
+  // Production chunks and the Crossing photo share the same allowlisted cache.
+  if (url.pathname === "/crossing-roulette.webp" || url.pathname.startsWith("/assets/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);

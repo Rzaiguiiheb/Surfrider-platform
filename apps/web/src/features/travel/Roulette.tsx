@@ -104,7 +104,7 @@ export default function Roulette({ account }: { account: string | null }) {
           <path d={path} fill={fill} stroke="#f6dbb0" strokeWidth="0.7"/>
           <text x="180" y="38" transform={`rotate(${angle} 180 180)`} textAnchor="middle" fill="white" fontSize="13" fontWeight="800">{number}</text>
         </g>)}
-        <circle cx="180" cy="180" r="118" fill="#0a2350" stroke="#e4b778" strokeWidth="3"/>
+        <circle className="crossing-wheel-center" cx="180" cy="180" r="118" fill="#0a2350" stroke="#e4b778" strokeWidth="3"/>
         <circle cx="180" cy="180" r="101" fill="none" stroke="#417c9b" strokeWidth="1"/>
       </svg>
       <span className="crossing-wheel-pointer"/>
