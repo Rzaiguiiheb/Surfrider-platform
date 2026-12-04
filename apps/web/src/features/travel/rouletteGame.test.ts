@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SurfDatabase, recordSurfSession } from '../sessions/surfDatabase';
-import { colorForNumber, rollDice, spinRoulette } from './rouletteGame';
+import { colorForNumber, playPracticeDice, playPracticeWheel, rollDice, rotationForNumber, spinRoulette, wheelNumbers, wheelStep } from './rouletteGame';
 
 const databases: SurfDatabase[] = [];
 function database() {
@@ -17,6 +17,23 @@ describe('offline games', () => {
     expect(colors.filter(c => c === 'red')).toHaveLength(18);
     expect(colors.filter(c => c === 'black')).toHaveLength(18);
     expect(colors[0]).toBe('green');
+  });
+  it('rotates each numbered pocket to the pointer from any previous spin', () => {
+    expect(new Set(wheelNumbers).size).toBe(37);
+    let rotation = 0;
+    for (const [index, number] of wheelNumbers.entries()) {
+      const next = rotationForNumber(rotation, number);
+      expect(next - rotation).toBeGreaterThanOrEqual(1440);
+      const alignment = (next + index * wheelStep) % 360;
+      expect(Math.min(alignment, 360 - alignment)).toBeCloseTo(0, 8);
+      rotation = next;
+    }
+  });
+  it('settles practice rounds without an account or wallet', () => {
+    expect(playPracticeWheel(12, 'red', 1, () => 1)).toEqual({ number: 1, color: 'red', won: true, balance: 13 });
+    expect(playPracticeWheel(12, 'red', 2, () => 0)).toMatchObject({ color: 'green', won: false, balance: 10 });
+    expect(playPracticeDice(12, 'high', 2, () => 6)).toMatchObject({ won: true, balance: 14 });
+    expect(() => playPracticeWheel(0, 'red', 1, () => 1)).toThrow('Not enough tokens.');
   });
   it('spends and awards real local session tokens, including zero loss', async () => {
     const db = database();

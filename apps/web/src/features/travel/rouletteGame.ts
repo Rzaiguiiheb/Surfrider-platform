@@ -16,6 +16,53 @@ function randomOutcome(sides: number): number {
   return numbers[0]! % sides;
 }
 
+export const wheelNumbers = [
+  0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
+  5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26,
+] as const;
+export const wheelStep = 360 / wheelNumbers.length;
+
+export function rotationForNumber(previous: number, number: number): number {
+  const index = wheelNumbers.findIndex(value => value === number);
+  if (index < 0) throw new Error('Invalid roulette number.');
+  const target = (360 - index * wheelStep) % 360;
+  return previous + 4 * 360 + (target - (previous % 360) + 360) % 360;
+}
+
+function validateWager(wager: number) {
+  if (!Number.isSafeInteger(wager) || wager <= 0) throw new Error('Enter a positive whole-number wager.');
+}
+
+function settle(balance: number, wager: number, won: boolean) {
+  const next = balance - wager + (won ? wager * 2 : 0);
+  if (!Number.isSafeInteger(next)) throw new Error('Token balance is too large.');
+  return next;
+}
+
+export function playPracticeWheel(
+  balance: number, choice: RouletteColor, wager: number, draw = () => randomOutcome(37),
+) {
+  if (choice !== 'red' && choice !== 'black') throw new Error('Choose red or black.');
+  validateWager(wager);
+  if (wager > balance) throw new Error('Not enough tokens.');
+  const number = draw();
+  const color = colorForNumber(number);
+  const won = choice === color;
+  return { number, color, won, balance: settle(balance, wager, won) };
+}
+
+export function playPracticeDice(
+  balance: number, choice: 'low' | 'high', wager: number, draw = () => randomOutcome(6) + 1,
+) {
+  if (choice !== 'low' && choice !== 'high') throw new Error('Choose low or high.');
+  validateWager(wager);
+  if (wager > balance) throw new Error('Not enough tokens.');
+  const number = draw();
+  if (!Number.isInteger(number) || number < 1 || number > 6) throw new Error('Invalid die roll.');
+  const won = choice === (number <= 3 ? 'low' : 'high');
+  return { number, won, balance: settle(balance, wager, won) };
+}
+
 export async function spinRoulette(
   accountId: string,
   choice: RouletteColor,
@@ -24,19 +71,11 @@ export async function spinRoulette(
   draw: () => number = () => randomOutcome(37),
 ): Promise<{ number: number; color: RouletteColor | 'green'; won: boolean; balance: number }> {
   if (!accountId.trim()) throw new Error('Sign in to play.');
-  if (choice !== 'red' && choice !== 'black') throw new Error('Choose red or black.');
-  if (!Number.isSafeInteger(wager) || wager <= 0) throw new Error('Enter a positive whole-number wager.');
   return database.transaction('rw', database.wallets, async () => {
     const wallet = await database.wallets.get(accountId);
-    const balance = wallet?.tokens ?? 0;
-    if (wager > balance) throw new Error('Not enough tokens. Log a surf session to earn more.');
-    const number = draw();
-    const color = colorForNumber(number);
-    const won = choice === color;
-    const next = balance - wager + (won ? wager * 2 : 0);
-    if (!Number.isSafeInteger(next)) throw new Error('Token balance is too large.');
-    await database.wallets.put({ accountId, tokens: next });
-    return { number, color, won, balance: next };
+    const result = playPracticeWheel(wallet?.tokens ?? 0, choice, wager, draw);
+    await database.wallets.put({ accountId, tokens: result.balance });
+    return result;
   });
 }
 
@@ -48,18 +87,10 @@ export async function rollDice(
   draw: () => number = () => randomOutcome(6) + 1,
 ): Promise<{ number: number; won: boolean; balance: number }> {
   if (!accountId.trim()) throw new Error('Sign in to play.');
-  if (choice !== 'low' && choice !== 'high') throw new Error('Choose low or high.');
-  if (!Number.isSafeInteger(wager) || wager <= 0) throw new Error('Enter a positive whole-number wager.');
   return database.transaction('rw', database.wallets, async () => {
     const wallet = await database.wallets.get(accountId);
-    const balance = wallet?.tokens ?? 0;
-    if (wager > balance) throw new Error('Not enough tokens. Log a surf session to earn more.');
-    const number = draw();
-    if (!Number.isInteger(number) || number < 1 || number > 6) throw new Error('Invalid die roll.');
-    const won = choice === (number <= 3 ? 'low' : 'high');
-    const next = balance - wager + (won ? wager * 2 : 0);
-    if (!Number.isSafeInteger(next)) throw new Error('Token balance is too large.');
-    await database.wallets.put({ accountId, tokens: next });
-    return { number, won, balance: next };
+    const result = playPracticeDice(wallet?.tokens ?? 0, choice, wager, draw);
+    await database.wallets.put({ accountId, tokens: result.balance });
+    return result;
   });
 }
