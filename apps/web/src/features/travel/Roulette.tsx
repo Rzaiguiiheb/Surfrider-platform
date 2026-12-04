@@ -9,7 +9,7 @@ import {
 } from '../sessions/surfDatabase';
 import './roulette.css';
 
-export default function Roulette({ account }: { account: string | null }) {
+export default function RewardWheel({ account }: { account: string | null }) {
   const [wallet, setWallet] = useState<SurfWallet>();
   const [coupons, setCoupons] = useState<RewardCoupon[]>([]);
 
