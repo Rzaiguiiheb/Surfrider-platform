@@ -2,11 +2,56 @@
 const CACHE_NAME = "ocean-pulse-shell-v1";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg"];
 
+async function precacheProductionChunks(cache) {
+  // Vite build.manifest exposes every entry, including lazy-loaded chunks.
+  try {
+    const response = await fetch("/.vite/manifest.json", { cache: "no-store" });
+    if (response.ok) {
+      const manifest = await response.json();
+      const assets = new Set();
+      for (const entry of Object.values(manifest)) {
+        if (typeof entry.file === "string" && entry.file.startsWith("assets/")) {
+          assets.add("/" + entry.file);
+        }
+        for (const file of entry.css ?? []) {
+          if (typeof file === "string" && file.startsWith("assets/")) assets.add("/" + file);
+        }
+        // Precache small app assets/fonts; selected travel media is added by Prepare my crossing.
+        for (const file of entry.assets ?? []) {
+          if (
+            typeof file === "string" &&
+            file.startsWith("assets/") &&
+            /\.(svg|png|jpe?g|webp|avif|woff2?|ttf|otf)$/i.test(file)
+          ) assets.add("/" + file);
+        }
+      }
+      if (assets.size > 0) {
+        await cache.addAll([...assets]);
+        return;
+      }
+    }
+  } catch {
+    // Fall back to the entry chunks discoverable from the production HTML.
+  }
+
+  const indexResponse = await cache.match("/index.html");
+  if (!indexResponse) throw new Error("Offline app shell is missing.");
+  const html = await indexResponse.text();
+  const assets = [...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)]
+    .map((match) => match[1])
+    .filter(Boolean);
+  if (assets.length === 0) throw new Error("No production entry chunks found to precache.");
+  await cache.addAll([...new Set(assets)]);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL);
+        await precacheProductionChunks(cache);
+        await self.skipWaiting();
+      })
   );
 });
 
@@ -41,7 +86,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Only immutable Vite build assets are runtime cached.
+  // Production chunks and selected travel assets share the same allowlisted cache.
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
