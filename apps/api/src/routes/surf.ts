@@ -10,6 +10,14 @@ const products = [
   { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: 19.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522', imageUrl: 'https://contents.mediadecathlon.com/p2793480/k$0504432e41f1f68706ce2db97778e6bc/picture.jpg?f=640x0' },
   { id: '8504033', category: 'wetsuit', name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: 94.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033', imageUrl: 'https://contents.mediadecathlon.com/p2986408/k$393e28b2510c508bab4d3a7cc46a3a88/picture.jpg?f=640x0' },
   { id: '8403090', category: 'boots', name: 'OLAIAN 500 3 mm surf boots', price: 29.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090', imageUrl: 'https://contents.mediadecathlon.com/p1300267/k$6ee0d37da87cf809526f32efd2b21bbf/picture.jpg?f=640x0' },
+
+  { id: '8783788', category: 'surfboard', name: 'OLAIAN foam surfboard 7’ - 500 orange', price: 139.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/planche-de-surf-mousse-7-500-orange/309242/c20m8783788' },
+  { id: '8783791', category: 'surfboard', name: 'OLAIAN foam surfboard 7’8” - 500 blue', price: 159.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/planche-de-surf-mousse-7-8-500-bleu/309235/c5m8783791' },
+  { id: '8643796', category: 'surfboard', name: 'OLAIAN reinforced 8’2” 100 L foam surfboard + leash', price: 299.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-8-2-100-l-leash/332611/m8643796' },
+  { id: '8403218', category: 'wetsuit', name: 'OLAIAN 100 men’s 1.5 mm surf shorty', price: 24.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/combinaison-surf-shorty-100-neoprene-1-5mm-homme-bleu-marine/170575/c364c218m8403218' },
+  { id: '8646336', category: 'wetsuit', name: 'OLAIAN 900 men’s 4/3 mm surf wetsuit', price: 139.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/combinaison-surf-neoprene-4-3-mm-homme-900-noir/333328/c382m8646336' },
+  { id: '8486156', category: 'boots', name: 'OLAIAN 500 low surf boots 2 mm', price: 24.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/chaussons-bas-surf-500-neoprene-2mm-gris-noir/179834/c1m8486156' },
+  { id: '8981450', category: 'poncho', name: 'OLAIAN 500 adult surf poncho - Lumi green', price: 24.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/poncho-de-plage-surf-adulte-a-partir-de-150-cm-500-lumi-vert/348742/c228c48c295m8981450' },
 ];
 const sessionSchema = z.object({ clientId: z.string().uuid(), spot: z.string().trim().min(1).max(100), minutes: z.number().int().min(10).max(600), notes: z.string().trim().max(500).default(''), recordedAt: z.string().datetime({ offset: true }) }).strict();
 const decisionSchema = z.object({ clientId: z.string().uuid(), source: z.string().trim().min(1).max(200), metric: z.string().trim().min(1).max(100), originalValue: z.number().finite(), proposedValue: z.number().finite(), action: z.enum(['accept', 'reject']), reason: z.string().trim().max(500).default('') }).strict();
@@ -74,7 +82,7 @@ export function createSurfRouter(deps: { database: PrismaClient; verifyToken: To
   const router = Router();
   router.get('/products', (req, res) => {
     const category = typeof req.query.category === 'string' ? req.query.category.toLowerCase() : '';
-    res.json({ source: 'Example Decathlon France listings', pricesAreLive: false, pricesCheckedOn: '2026-12-04', products: products.filter(p => !category || p.category === category) });
+    res.json({ source: 'Curated Decathlon France product links', pricesAreLive: false, apiStatus: 'pending_approval', apiNotice: 'Decathlon product API access requires approval. This curated catalogue can be replaced by live API results once access is approved.', products: products.filter(p => !category || p.category === category) });
   });
   router.get('/spots', (req, res) => {
     const normalise = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
