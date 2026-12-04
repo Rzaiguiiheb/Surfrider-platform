@@ -124,7 +124,6 @@ export async function recordSurfSession(
     const issued: RewardCoupon[] = [];
     const highestMilestone = Math.floor(nextLifetime / COUPON_MILESTONE_POINTS) * COUPON_MILESTONE_POINTS;
     for (let milestone = COUPON_MILESTONE_POINTS; milestone <= highestMilestone; milestone += COUPON_MILESTONE_POINTS) {
-      if (milestone <= previousLifetime) continue;
       if (await database.coupons.get([accountId, milestone])) continue;
       const coupon = createRewardCoupon(accountId, milestone, recordedAt);
       await database.coupons.add(coupon);
