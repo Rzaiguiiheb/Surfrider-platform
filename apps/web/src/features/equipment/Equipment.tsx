@@ -81,6 +81,7 @@ export default function Equipment() {
         <div className="gear-product-purchase"><strong className="gear-product-price">{product.price}</strong><a className="gear-buy-button" href={product.url} target="_blank" rel="noreferrer">Buy Now <span aria-hidden="true">↗</span></a></div>
       </div>
     </article>)}</div>
+    <p className="muted gear-api-disclaimer">Decathlon’s official product API requires approval before live catalogue access can be enabled. These curated Decathlon product links work now; once API access is approved, this catalogue can be switched to live products and prices. Prices and availability may change by country and over time.</p>
     <p className="muted">These links lead to Decathlon’s shop. Surf tokens in this demo cannot be used to pay for real products.</p>
   </section>;
 }
