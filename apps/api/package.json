@@ -15,14 +15,19 @@
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate:dev": "prisma migrate dev",
-    "db:migrate:deploy": "prisma migrate deploy"
+    "db:migrate:deploy": "prisma migrate deploy",
+    "prebuild": "npm run build -w @ocean-pulse/shared",
+    "pretypecheck": "npm run build -w @ocean-pulse/shared",
+    "pretest": "npm run build -w @ocean-pulse/shared",
+    "predev": "npm run build -w @ocean-pulse/shared"
   },
   "dependencies": {
     "@ocean-pulse/shared": "*",
     "@prisma/client": "6.19.0",
     "dotenv": "16.6.1",
     "express": "5.1.0",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "jose": "^6.1.0"
   },
   "devDependencies": {
     "@types/express": "5.0.5",
