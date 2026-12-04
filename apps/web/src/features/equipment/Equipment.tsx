@@ -52,10 +52,10 @@ export default function Equipment() {
     <h3>Decathlon surf gear</h3>
     <p className="muted">{catalogSource}. Example prices from indexed Decathlon France listings. These are not live prices: availability, size, shipping and prices can change and differ by country. Follow the links to check before buying.</p>
     <div className="field-row">
-      <label>Your weight (kg)<input type="number" min="1" max="300" value={weight} onChange={e => setWeight(e.target.value)}/></label>
-      <label>Water temperature (°C)<input type="number" min="-2" max="40" value={temperature} onChange={e => setTemperature(e.target.value)}/></label>
+      <label>Body weight (kg)<input type="number" min="1" max="300" placeholder="Optional" value={weight} onChange={e => setWeight(e.target.value)}/></label>
+      <label>Water temperature (°C)<input type="number" min="-2" max="40" placeholder="Optional" value={temperature} onChange={e => setTemperature(e.target.value)}/></label>
     </div>
-    <p className="muted">Use these optional inputs to compare the board and wetsuit with their published product guidance. Fit, ability, weather and local advice also matter.</p>
+    <p className="muted gear-guidance">These optional details help check two things: whether the example surfboard matches its published weight guidance, and whether the wetsuit is rated for your water temperature. Leave either field empty if you do not know it. They do not determine your full equipment needs.</p>
     <div className="tiles">{catalog.map(product => <article key={product.id}><GearImage category={product.category} name={product.name} url={product.imageUrl}/><h3>{product.name}</h3><strong>{product.price}</strong><p>{product.detail}</p>
       {product.category === 'surfboard' && weight !== '' && Number(weight) > 0 && Number(weight) <= 300 && <p>{Number(weight) < 65 ? 'Your weight is within Decathlon’s stated beginner range for this board (under 65 kg).' : 'Decathlon lists this board for beginner adults under 65 kg; ask for a more suitable board.'}</p>}
       {product.category === 'wetsuit' && temperature !== '' && Number(temperature) >= -2 && Number(temperature) <= 40 && <p>{Number(temperature) >= 12 && Number(temperature) <= 17 ? 'Your water temperature is within the listed range for this wetsuit.' : 'Your water temperature is outside the listed 12–17°C range; check alternatives and local advice.'}</p>}
