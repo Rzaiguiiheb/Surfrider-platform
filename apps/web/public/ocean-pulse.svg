@@ -1,5 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#083344"/>
-  <path d="M64 214c52-46 104-46 156 0s104 46 156 0 104-46 156 0" fill="none" stroke="#8ce3d1" stroke-linecap="round" stroke-width="36"/>
-  <path d="M64 302c52-46 104-46 156 0s104 46 156 0 104-46 156 0" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="36"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>SurfQuest surfer and wave emblem</title>
+  <defs><linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#36c6c4"/><stop offset="1" stop-color="#087e91"/></linearGradient></defs>
+  <circle cx="64" cy="64" r="60" fill="#073b4c"/>
+  <circle cx="64" cy="64" r="51" fill="none" stroke="#8ee5dc" stroke-width="2.5"/>
+  <path d="M18 77c15-2 21-12 34-15 17-4 25 7 38 7 9 0 15-4 22-12-2 19-15 34-34 39-24 7-47-1-60-19Z" fill="url(#sea)"/>
+  <path d="M20 78c13 1 21-8 32-11 15-4 24 7 38 7 8 0 15-4 21-11" fill="none" stroke="#e8fffb" stroke-width="4" stroke-linecap="round"/>
+  <path d="M26 91c17 11 44 14 65 2" fill="none" stroke="#36c6c4" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="69" cy="30" r="6" fill="#f4c76b"/>
+  <path d="m67 39-9 13 12 5 9-12M58 52l-13 5m25 0 11 9m-25-10 6 12" fill="none" stroke="#f4c76b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
