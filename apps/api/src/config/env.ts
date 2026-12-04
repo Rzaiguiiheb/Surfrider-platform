@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
-const optionalEnv=(schema:any)=>z.preprocess(value=>value===""?undefined:value,schema.optional());
+const optionalEnv=<T extends z.ZodTypeAny>(schema:T)=>z.preprocess(value=>value===""?undefined:value,schema.optional());
 const environmentSchema=z.object({
  NODE_ENV:z.enum(["development","test","production"]).default("development"),
  PORT:z.coerce.number().int().min(1).max(65535).default(3001),
