@@ -1,6 +1,6 @@
 /* Ocean Pulse app-shell cache. Bump this name when changing cache policy. */
 const CACHE_NAME = "ocean-pulse-shell-v1";
-const APP_SHELL = ["/", "/index.html"];
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -29,12 +29,7 @@ self.addEventListener("fetch", (event) => {
   if (request.headers.has("Authorization")) return;
 
   // Never cache API, health, authentication, admin, or report responses.
-  if (
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/health/") ||
-    url.pathname.startsWith("/auth/") ||
-    url.pathname.startsWith("/admin/")
-  ) return;
+  if (/^\/(api|health|auth|admin)(\/|$)/.test(url.pathname)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -55,7 +50,7 @@ self.addEventListener("fetch", (event) => {
 
         const response = await fetch(request);
         const cacheControl = response.headers.get("Cache-Control") || "";
-        if (response.ok && response.type === "basic" && !/no-store|private/i.test(cacheControl)) {
+        if (response.ok && response.type === "basic" && !/no-store|no-cache|private/i.test(cacheControl)) {
           await cache.put(request, response.clone());
         }
         return response;
