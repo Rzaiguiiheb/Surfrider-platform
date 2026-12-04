@@ -45,6 +45,6 @@ button:not(:disabled):active,.primary-link:active,.outline-link:active,.header-a
 
 
 /* Full SurfQuest surfer-and-wave wordmark, matching the supplied reference. */
-.brand .brand-wordmark{display:block;width:clamp(150px,15vw,190px);height:54px;object-fit:contain;object-position:left center;flex:0 0 auto}
-.brand span{display:none}
-@media(max-width:600px){.brand .brand-wordmark{width:clamp(126px,34vw,158px);height:44px}}
+.brand .brand-name{display:block;font-family:Georgia,serif;font-size:clamp(1.65rem,2.2vw,2.25rem);font-weight:700;letter-spacing:-.045em;line-height:1;color:#0878d1;white-space:nowrap}
+.brand span{display:block}
+@media(max-width:600px){.brand .brand-name{font-size:clamp(1.55rem,7vw,1.9rem)}}
