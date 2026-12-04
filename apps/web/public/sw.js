@@ -1,5 +1,5 @@
 /* Ocean Pulse app-shell cache. Bump this name when changing cache policy. */
-const CACHE_NAME = "ocean-pulse-shell-v7";
+const CACHE_NAME = "ocean-pulse-shell-v8";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg", "/surfquest-ocean.png", "/surfquest-gear.png", "/surfquest-session.png", "/surfquest-coast.png"];
 
 async function precacheProductionChunks(cache) {
