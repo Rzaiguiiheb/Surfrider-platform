@@ -86,13 +86,19 @@ export async function prepareTraversal<
 
   const database = options.database ?? travelOfflineDatabase;
   const content = [...spots, ...equipment, ...familyCards];
+  // These arrays represent the complete selection for this prepared crossing.
+  // Replace only the travel-pack selection; quiz progress and decision history remain.
   await database.transaction("rw", database.content, database.favorites, async () => {
-    await database.content.bulkPut(content);
-    await database.favorites.bulkPut(favoriteIds.map((spotId) => ({
-      accountId: input.accountId,
-      spotId,
-      savedAt,
-    })));
+    await database.content.where("accountId").equals(input.accountId).delete();
+    await database.favorites.where("accountId").equals(input.accountId).delete();
+    if (content.length > 0) await database.content.bulkPut(content);
+    if (favoriteIds.length > 0) {
+      await database.favorites.bulkPut(favoriteIds.map((spotId) => ({
+        accountId: input.accountId,
+        spotId,
+        savedAt,
+      })));
+    }
   });
 
   const origin = options.origin ?? (typeof location !== "undefined" ? location.origin : "http://localhost");
