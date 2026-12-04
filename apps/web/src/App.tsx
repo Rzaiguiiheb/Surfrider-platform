@@ -24,7 +24,7 @@ function PageIntro({page}: {page: Page}) {
  if(page==='equipment') return <section className="page-intro gear-intro"><div className="intro-copy"><p className="eyebrow dark">DECATHLON · THE GEAR ROOM</p><h1>Find your<br/><em>perfect fit.</em></h1><p>From your first foam board to the little things that make a big difference.</p><a href="#equipment" className="primary-link">Explore surf gear</a></div><div className="intro-image gear-image" role="img" aria-label="Surfboard and equipment by the ocean"/><span className="floating-stamp" aria-hidden="true">READY FOR<br/>THE WATER ✦</span></section>;
  if(page==='sessions') return <section className="page-intro log-intro"><div className="intro-image log-image" role="img" aria-label="Surfer walking to the ocean"/><div className="intro-copy"><p className="eyebrow dark">YOUR SURF JOURNAL</p><h1>Every wave<br/><em>has a story.</em></h1><p>Keep the sessions, the saltwater and the moments you want to remember.</p><a className="primary-link" href="#sessions">Write your next chapter</a></div><span className="floating-stamp" aria-hidden="true">GOOD DAYS<br/>IN THE WATER ✦</span></section>;
  if(page==='travel') return <section className="page-intro crossing-intro"><div className="intro-copy"><p className="eyebrow">GETLINK · OFFLINE CROSSING</p><h1>Keep the<br/><em>good times</em><br/>rolling.</h1><p>Save your favourite spots, take your surf tokens and play even when the signal disappears.</p><a className="primary-link" href="#travel">Play the crossing</a></div><div className="roulette-art" aria-hidden="true"><span>✦</span><div className="roulette-wheel"><b>≈</b></div><i>SPIN INTO THE BLUE · SURFQUEST · </i></div></section>;
- if(page==='report') return <section className="page-intro protect-intro"><div className="intro-copy"><p className="eyebrow dark">SURFRIDER · OCEAN CARE</p><h1>Love the ocean.<br/><em>Leave it better.</em></h1><p>Protect the places you surf. Share what you see and help keep the coastline beautiful.</p><a className="primary-link" href="#report">Make an observation</a></div><div className="protect-art" aria-hidden="true"><div className="protect-sun"/><div className="protect-sea">≈</div><span>FOR THE WAVES<br/>AND WHAT LIVES BENEATH</span></div></section>;
+ if(page==='report') return <section className="page-intro protect-intro"><div className="intro-copy"><p className="eyebrow dark">SURFRIDER · OCEAN CARE</p><h1>Love the ocean.<br/><em>Leave it better.</em></h1><p>Protect the places you surf. Share what you see and help keep the coastline beautiful.</p><a className="primary-link" href="#report">Make an observation</a></div><figure className="protect-scene"><div className="protect-photo" role="img" aria-label="A surfer walking along a sunlit shoreline"/><figcaption>FOR THE WAVES AND WHAT LIVES BENEATH <span aria-hidden="true">✦</span></figcaption></figure></section>;
  return <section className="page-intro account-intro"><div className="intro-copy"><p className="eyebrow dark">YOUR SPACE</p><h1>Welcome<br/><em>back to shore.</em></h1><p>Sign in to save reports, keep your surf log and prepare your crossing.</p><a className="primary-link" href="#account">Your account</a></div><Surfboard/></section>;
 }
 export default function App() {
@@ -36,6 +36,18 @@ export default function App() {
   const [reconnected,setReconnected] = useState(false);
   const [page,setPage] = useState<Page>(currentPage);
   useEffect(()=>{const change=()=>setPage(currentPage());window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change);},[]);
+  useEffect(()=>{
+    const ripple = (event: PointerEvent) => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !(event.target instanceof Element)) return;
+      const control = event.target.closest('button:not(:disabled), a.primary-link, a.outline-link, .navigation a, .header-actions a');
+      if (!control) return;
+      const dot = document.createElement('span'); dot.className = 'click-ripple'; dot.setAttribute('aria-hidden','true');
+      dot.style.left = `${event.clientX}px`; dot.style.top = `${event.clientY}px`;
+      document.body.appendChild(dot); dot.addEventListener('animationend',()=>dot.remove(),{once:true});
+      window.setTimeout(()=>dot.remove(),1000);
+    };
+    document.addEventListener('pointerdown',ripple); return ()=>document.removeEventListener('pointerdown',ripple);
+  },[]);
   function navigate(event: React.MouseEvent<HTMLAnchorElement>, destination: Page) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -60,7 +72,7 @@ export default function App() {
     <div className="ocean-atmosphere" aria-hidden="true"><div className="ambient-sun"/><div className="ambient-wave ambient-wave-one"/><div className="ambient-wave ambient-wave-two"/><div className="ambient-wave ambient-wave-three"/><div className="ambient-glints"/></div>
     <header className="header"><a className="brand" href="#conditions" onClick={event=>navigate(event,'conditions')}><span aria-hidden="true">≈</span> SurfQuest</a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} onClick={event=>navigate(event,id)} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status">{online?'Online':'Offline'}</span><a href="#account" onClick={event=>navigate(event,'account')}>{account?'Account':'Sign in'}</a></div></header>
     <main id="main" tabIndex={-1}>
-      <PageIntro page={page}/>
+      <PageIntro key={page} page={page}/>
       <div className="section-heading"><div><p className="eyebrow dark">YOUR SURF JOURNEY</p><h2>{page==='conditions'?<>Where the <em>current</em> takes you</>:links.find(([id])=>id===page)?.[1]}</h2></div><span>MADE FOR DAYS BY THE WATER</span></div>
       <div className={'feature-layout feature-' + page}>
         <div id="conditions" hidden={page!=='conditions'}><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
