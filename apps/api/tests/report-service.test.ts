@@ -34,7 +34,13 @@ describe("ReportService idempotency",()=>{
   expect(create.mock.calls[0][0].data.observedAt.toISOString()).toBe("2026-12-04T09:30:00.000Z");
  });
  it("returns the original receipt after a unique-key race with the same payload",async()=>{
-  const create=vi.fn().mockRejectedValue(uniqueConflict()),{service,db}=serviceWith(create);
+  const seedCreate=vi.fn().mockResolvedValue(row);
+  const {service:seedService}=serviceWith(seedCreate);
+  await seedService.create(reporterId,payload,payload.clientReportId);
+  const canonicalHash=seedCreate.mock.calls[0][0].data.payloadHash;
+  const create=vi.fn().mockRejectedValue(uniqueConflict());
+  const findUnique=vi.fn().mockResolvedValue({...row,payloadHash:canonicalHash});
+  const {service,db}=serviceWith(create,findUnique);
   const result=await service.create(reporterId,payload,payload.clientReportId);
   expect(result.replay).toBe(true);
   expect(db.report.findUnique).toHaveBeenCalledTimes(1);
