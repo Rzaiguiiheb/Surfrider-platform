@@ -1,12 +1,6 @@
 import { z } from "zod";
 
-/**
- * M1 report wire contract proposal.
- *
- * Category values and location requirements remain subject to the official
- * challenge brief and explicit review in Issue #6. Do not treat the provisional
- * category list as an authoritative Surfrider taxonomy.
- */
+/** Provisional M1 categories only; not an official Surfrider taxonomy. */
 export const REPORT_CATEGORIES = ["plastic", "oil", "waste", "other"] as const;
 export const ReportCategorySchema = z.enum(REPORT_CATEGORIES);
 export type ReportCategory = z.infer<typeof ReportCategorySchema>;
@@ -28,7 +22,7 @@ export const ReportLocationSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const CreateReportRequestSchema = z.object({
-  clientReportId: z.string().trim().min(1).max(128),
+  clientReportId: z.string().uuid(),
   category: ReportCategorySchema,
   description: z.string().trim().min(1).max(2_000),
   location: ReportLocationSchema,
@@ -38,8 +32,8 @@ export const CreateReportRequestSchema = z.object({
 export type CreateReportRequest = z.infer<typeof CreateReportRequestSchema>;
 
 export const ReportReceiptSchema = z.object({
-  id: z.string().min(1),
-  clientReportId: z.string().min(1),
+  id: z.string().uuid(),
+  clientReportId: z.string().uuid(),
   category: ReportCategorySchema,
   description: z.string(),
   location: ReportLocationSchema,
@@ -59,7 +53,6 @@ export const ApiErrorCodeSchema = z.enum([
   "RATE_LIMITED",
   "INTERNAL_SERVER_ERROR",
 ]);
-
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 
 export const ApiErrorResponseSchema = z.object({
@@ -70,13 +63,12 @@ export const ApiErrorResponseSchema = z.object({
     details: z.unknown().optional(),
   }).strict(),
 }).strict();
-
 export type ApiErrorResponse = z.infer<typeof ApiErrorResponseSchema>;
 
-/** Identity must be constructed only after server-side token verification. */
+/** Construct only after cryptographic token verification. */
 export interface VerifiedIdentity {
   subject: string;
 }
 
-/** Admin role is resolved server-side; it is never accepted from client data. */
+/** Resolve from server-controlled configuration or persistence only. */
 export type ServerRole = "reporter" | "admin";
