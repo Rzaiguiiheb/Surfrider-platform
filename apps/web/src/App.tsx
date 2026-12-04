@@ -20,9 +20,9 @@ function PageIntro({page}: {page: Page}) {
  if(page==='sessions') return <section className="page-intro log-intro"><div className="intro-image log-image" role="img" aria-label="Surfer walking to the ocean"/><div className="intro-copy"><p className="eyebrow dark">YOUR SURF JOURNAL</p><h1>Every wave<br/><em>has a story.</em></h1><p>Keep the sessions, the saltwater and the moments you want to remember.</p><a className="primary-link" href="#sessions">Write your next chapter</a></div><span className="floating-stamp" aria-hidden="true">GOOD DAYS<br/>IN THE WATER ✦</span></section>;
  if(page==='travel') return <section className="page-intro crossing-intro">
   <div className="intro-copy">
-   <p className="eyebrow">GETLINK · OFFLINE CROSSING</p>
-   <h1>The Crossing<br/><em>Game Room.</em></h1>
-   <p>Take a seat at the wheel or try high–low dice. The room stays open even when the signal drops.</p>
+   <p className="eyebrow">SURFQUEST · REWARDS & OFFLINE CROSSING</p>
+   <h1>The Crossing<br/><em>Reward Room.</em></h1>
+   <p>Track your SurfQuest reward points, collect milestone coupons and prepare your crossing. Your progress stays available offline.</p>
    <div className="crossing-intro-actions"><a className="primary-link" href="#travel-wheel">Play the wheel <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></a><span className="crossing-play-label">Play points only</span></div>
   </div>
   <figure className="crossing-photo-frame">
@@ -101,7 +101,7 @@ export default function App() {
     <header className={inGameRoom ? 'header room-header' : 'header'}><a className="brand" href="#conditions" onClick={event=>navigate(event,'conditions')}><span className="brand-name">SurfQuest</span></a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} onClick={event=>navigate(event,id)} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status" title="Connection to SurfQuest">{online ? 'Online' : connectionStatus === 'checking' ? 'Checking…' : 'Offline'}</span><a href="#account" onClick={event=>navigate(event,'account')}>{account?'Account':'Sign in'}</a></div></header>
     <main id="main" tabIndex={-1} className={inGameRoom ? 'crossing-room' : undefined}>
       <PageIntro key={page} page={page}/>
-      <div className="section-heading"><div><p className="eyebrow dark">{inGameRoom ? 'SURFQUEST AFTER DARK' : 'YOUR SURF JOURNEY'}</p><h2>{page==='conditions'?<>Where the <em>current</em> takes you</>:inGameRoom?'At the table':links.find(([id])=>id===page)?.[1]}</h2></div><span>{inGameRoom ? 'OFFLINE PLAY · NO CASH VALUE' : 'MADE FOR DAYS BY THE WATER'}</span></div>
+      <div className="section-heading"><div><p className="eyebrow dark">{inGameRoom ? 'SURFQUEST AFTER DARK' : 'YOUR SURF JOURNEY'}</p><h2>{page==='conditions'?<>Where the <em>current</em> takes you</>:inGameRoom?'Your SurfQuest rewards':links.find(([id])=>id===page)?.[1]}</h2></div><span>{inGameRoom ? 'OFFLINE PLAY · NO CASH VALUE' : 'MADE FOR DAYS BY THE WATER'}</span></div>
       <div className={'feature-layout feature-' + page}>
         <div id="conditions" hidden={page!=='conditions'}><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
         <div id="equipment" hidden={page!=='equipment'}><Suspense fallback={<p role="status">Loading equipment tools…</p>}><Equipment/></Suspense></div>
