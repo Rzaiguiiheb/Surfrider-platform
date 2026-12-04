@@ -8,7 +8,12 @@ import {
   saveQuizProgress,
   TravelOfflineDatabase,
 } from "./travelDatabase.js";
-import { prepareTraversal } from "./travelPack.js";
+import {
+  prepareTraversal,
+  readCachedQuizAnswer,
+  saveQuizAnswerOffline,
+} from "./travelPack.js";
+import { createConnectivityMonitor, type ConnectivityEventTarget } from "./connectivity.js";
 import {
   listDataDetectiveDecisions,
   queueDataDetectiveDecision,
@@ -96,6 +101,64 @@ describe("Getlink offline travel pack", () => {
     expect(await listQuizProgress("account-a", database)).toMatchObject([
       { selectedAnswerId: "answer-b" },
     ]);
+  });
+
+
+  it("mirrors selected quiz answers into Cache API while keeping IndexedDB authoritative", async () => {
+    const database = createDatabase();
+    const cacheRows = new Map<string, Response>();
+    const cache = {
+      put: vi.fn(async (key: RequestInfo | URL, response: Response) => {
+        cacheRows.set(String(key), response.clone());
+      }),
+      match: vi.fn(async (key: RequestInfo | URL) => cacheRows.get(String(key))?.clone()),
+    } as unknown as Cache;
+    const cacheStorage = {
+      open: vi.fn().mockResolvedValue(cache),
+    } as unknown as Pick<CacheStorage, "open">;
+    const answer = {
+      accountId: "account-a",
+      quizId: "ocean-basics",
+      questionId: "q-2",
+      selectedAnswerId: "answer-c",
+      answeredAt: "2026-12-04T00:00:00.000Z",
+    };
+
+    const result = await saveQuizAnswerOffline(answer, {
+      database,
+      cacheStorage,
+      origin: "https://ocean.test",
+    });
+    const cached = await readCachedQuizAnswer(answer, {
+      database,
+      cacheStorage,
+      origin: "https://ocean.test",
+    });
+
+    expect(result).toEqual({ savedToIndexedDB: true, cachedInCacheAPI: true });
+    expect(cached).toMatchObject({ selectedAnswerId: "answer-c" });
+    expect(await listQuizProgress("account-a", database)).toMatchObject([
+      { selectedAnswerId: "answer-c" },
+    ]);
+  });
+
+  it("announces offline-to-online transitions once and can be disposed", () => {
+    const eventTarget = new EventTarget() as unknown as ConnectivityEventTarget;
+    const onReconnect = vi.fn();
+    const listener = vi.fn();
+    const monitor = createConnectivityMonitor(onReconnect, eventTarget, false);
+    monitor.subscribe(listener);
+
+    eventTarget.dispatchEvent(new Event("online"));
+    expect(monitor.getSnapshot()).toBe("online");
+    eventTarget.dispatchEvent(new Event("offline"));
+    eventTarget.dispatchEvent(new Event("online"));
+    expect(onReconnect).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    monitor.dispose();
+    eventTarget.dispatchEvent(new Event("offline"));
+    expect(monitor.getSnapshot()).toBe("online");
   });
 
   it("synchronizes Data Detective decisions independently and retains failed items", async () => {
