@@ -30,12 +30,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
 
   const scheduleNextRetry = async () => {
     if (stopped) return;
-    let session;
-    try {
-      session = await options.getSession();
-    } catch {
-      return;
-    }
+    const session = await options.getSession().catch(() => null);
     if (stopped || !session?.accountId || !session.accessToken) return;
 
     const queued = await listOutbox<Record<string, unknown>>(session.accountId, database);
