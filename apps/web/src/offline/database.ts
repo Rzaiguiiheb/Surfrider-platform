@@ -219,12 +219,13 @@ export async function markReportFailed(
   database: OceanPulseDatabase = offlineDatabase,
 ): Promise<void> {
   requireIdentity(accountId, clientReportId);
-  await database.transaction("rw", database.reports, async () => {
+  await database.transaction("rw", database.reports, database.outbox, async () => {
     await database.reports.update([accountId, clientReportId], {
       syncStatus: "failed",
       syncStartedAt: undefined,
       lastError: errorMessage,
     });
+    await database.outbox.update([accountId, clientReportId], { retryAfter: undefined });
   });
 }
 
