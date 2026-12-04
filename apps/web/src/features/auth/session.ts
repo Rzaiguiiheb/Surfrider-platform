@@ -36,6 +36,18 @@ export async function signIn(email:string,password:string,keepLocal=false): Prom
   activeAccount=data.user.id; remember=keepLocal; rememberProfile(keepLocal?activeAccount:null);
   publish({accountId:activeAccount,authenticated:true}); return activeAccount;
 }
+export interface SignUpResult { accountId: string; confirmationRequired: boolean }
+export async function signUp(email:string,password:string,keepLocal=false): Promise<SignUpResult> {
+  const sdk=await client();
+  const {data,error}=await sdk.auth.signUp({email,password});
+  if(error) throw new Error(error.message || 'Sign-up failed.');
+  if(!data.user) throw new Error('Sign-up failed.');
+  // Supabase returns no session when email confirmation is required (the default).
+  if(!data.session){ return {accountId:data.user.id,confirmationRequired:true}; }
+  activeAccount=data.user.id; remember=keepLocal; rememberProfile(keepLocal?activeAccount:null);
+  publish({accountId:activeAccount,authenticated:true});
+  return {accountId:activeAccount,confirmationRequired:false};
+}
 export async function signOut(): Promise<void> {
   activeAccount=null; remember=false; rememberProfile(null); publish(null);
   if(!clientPromise) return;
