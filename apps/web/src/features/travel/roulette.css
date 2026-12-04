@@ -1,20 +1,21 @@
-.reward-wheel{display:grid;grid-template-columns:minmax(190px,270px) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,3rem);padding:clamp(1.4rem,3.5vw,2.6rem) 0;margin:1.5rem 0 2rem;border-bottom:1px solid #b8e6f5;scroll-margin-top:1.5rem}
-.reward-wheel-stage{width:min(100%,250px);aspect-ratio:1;display:grid;place-items:center;margin-inline:auto}
-.reward-wheel-stage svg{display:block;width:100%;height:100%;filter:drop-shadow(0 12px 24px #0077ff20)}
-.reward-wheel-copy{min-width:0;padding:.35rem clamp(.25rem,1vw,.8rem)}
-.reward-wheel-copy h3{margin:.2rem 0 .65rem;font:400 clamp(2rem,4vw,3rem)/1 'Instrument Serif',Georgia,serif;color:#032b66}
-.reward-wheel-copy>p{line-height:1.6}
-.reward-wheel-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:1.15rem 0}
-.reward-wheel-balances>div{display:flex;flex-direction:column;gap:.25rem;padding:.9rem 1rem;border:1px solid #fff;border-radius:1rem;background:#ffffff9c}
-.reward-wheel-balances strong{font-size:1.3rem;color:#07518b;overflow-wrap:anywhere}
-.reward-wheel-balances span{font-size:.75rem;color:#52718a}
-.reward-wheel-progress{margin-top:1rem}
-.reward-wheel-progress>div,.surf-reward-progress-heading{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.45rem;color:#07518b;font-size:.85rem}
-.reward-wheel-progress progress,.surf-reward-progress progress{width:100%;height:.8rem;accent-color:#078bd9}
-.reward-wheel-coupons{display:grid;gap:.65rem;margin-top:1.2rem}
-.reward-wheel-coupons h4{margin:.2rem 0;color:#07518b}
-.reward-wheel-coupons article{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.8rem 1rem;border:1px solid #c7eafa;border-radius:1rem;background:#ffffffbd}
-.reward-wheel-coupons code{font-weight:800;color:#073d70;letter-spacing:.06em}
-.reward-wheel-coupons span,.reward-wheel-coupons small{font-size:.75rem;color:#53758a}
-@media(max-width:700px){.reward-wheel{grid-template-columns:1fr;gap:1rem;padding:1.2rem 0}.reward-wheel-stage{width:min(72%,230px)}.reward-wheel-copy{padding:0}.reward-wheel-balances{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.reward-wheel-stage svg{filter:none}}
+.crossing-wheel-game{display:grid;grid-template-columns:minmax(190px,330px) minmax(0,1fr);align-items:center;gap:clamp(1rem,4vw,2.4rem);padding:1rem 0 1.5rem;margin-block:1rem;border-bottom:1px solid #cbdde7;scroll-margin-top:1.5rem}
+.crossing-wheel-stage{position:relative;aspect-ratio:1;display:grid;place-items:center;width:min(100%,330px);margin-inline:auto;isolation:isolate}
+.crossing-wheel-disc{width:100%;height:100%;transition-property:transform;transition-timing-function:cubic-bezier(.15,.7,.2,1);filter:drop-shadow(0 .55rem .75rem #0a274638)}
+.crossing-wheel-pointer{position:absolute;z-index:1;top:1%;left:50%;transform:translateX(-50%);border-inline:11px solid transparent;border-top:23px solid #ffe0a2;filter:drop-shadow(0 2px 1px #39261a)}
+.crossing-wheel-hub{position:absolute;display:grid;place-items:center;inset:38%;border-radius:50%;background:#e4f5fb;color:#123859;border:3px solid #e4b778;font-size:clamp(1.5rem,6vw,3rem);font-weight:900}
+.crossing-wheel-game details{margin-top:1rem}.crossing-wheel-result{min-height:1.5em;font-weight:700}
+@media(max-width:700px){.crossing-wheel-game{grid-template-columns:1fr}.crossing-wheel-stage{width:min(80%,290px)}}
+@media(prefers-reduced-motion:reduce){.crossing-wheel-disc{transition:none!important}}
+
+
+/* Roomy game table and SurfQuest emblem at the wheel centre. */
+.crossing-wheel-game{gap:clamp(1.5rem,4vw,3rem);padding:clamp(1.4rem,3.5vw,2.6rem);margin:1.5rem 0 2rem;border:0;border-radius:0;background:transparent;box-shadow:none}
+.crossing-wheel-game>div:last-child{min-width:0;padding:.35rem clamp(.25rem,1vw,.8rem)}
+.crossing-wheel-game h3{margin-top:0}
+.crossing-wheel-stage{width:min(100%,350px)}
+.crossing-wheel-hub img{width:68%;height:68%;object-fit:contain;display:block}
+.crossing-wheel-game .field-row{gap:1rem;margin-block:1rem}
+.crossing-wheel-game .field-row>label{min-width:120px}
+.crossing-wheel-game details{margin-top:1.25rem;padding:1rem 1.1rem;border:1px solid #b9ddeb;border-radius:1rem;background:#ffffffa8}
+.crossing-wheel-game>.crossing-wheel-stage{padding:.2rem}
+@media(max-width:700px){.crossing-wheel-game{padding:1.2rem;gap:1.25rem;border-radius:1.4rem}.crossing-wheel-game>div:last-child{padding:0}.crossing-wheel-stage{width:min(82%,300px)}}
