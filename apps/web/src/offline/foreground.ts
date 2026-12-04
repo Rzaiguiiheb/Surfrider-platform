@@ -51,7 +51,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
     clearRetryTimer();
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
-      void run();
+      void run().catch(()=>undefined);
     }, delay);
   };
 
@@ -74,26 +74,26 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
       if (activeController === controller) {
         activeController = undefined;
         active = undefined;
-        void scheduleNextRetry();
+        void scheduleNextRetry().catch(()=>undefined);
       }
     });
     return active;
   };
 
-  const onOnline = () => { void run(); };
+  const onOnline = () => { void run().catch(()=>undefined); };
   const onVisible = () => {
-    if (document.visibilityState === "visible") void run();
+    if (document.visibilityState === "visible") void run().catch(()=>undefined);
   };
   const onSessionChanged = () => {
     const previous = active;
     clearRetryTimer();
     activeController?.abort();
     if (previous) {
-      void previous.finally(() => {
-        if (!stopped) void run();
+      void previous.catch(()=>undefined).finally(() => {
+        if (!stopped) void run().catch(()=>undefined);
       });
     } else {
-      void run();
+      void run().catch(()=>undefined);
     }
   };
 
@@ -101,7 +101,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
   document.addEventListener("visibilitychange", onVisible);
   const unsubscribeSession = subscribeSession?.(onSessionChanged);
 
-  void run();
+  void run().catch(()=>undefined);
 
   return {
     run,
