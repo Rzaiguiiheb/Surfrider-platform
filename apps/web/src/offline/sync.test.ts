@@ -160,7 +160,7 @@ describe("foreground outbox synchronization", () => {
     const database = createDatabase();
     await saveReportOffline("account-a", "report-1", payload, database);
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" }), { status: 409 }),
+      new Response(JSON.stringify({ error: { code: "REPORT_IDEMPOTENCY_CONFLICT", message: "Payload mismatch." } }), { status: 409 }),
     );
 
     const result = await syncPendingReports({
@@ -173,7 +173,29 @@ describe("foreground outbox synchronization", () => {
     expect(await listOutbox("account-a", database)).toHaveLength(1);
     expect((await listLocalReports("account-a", database))[0]).toMatchObject({
       syncStatus: "failed",
-      lastError: "IDEMPOTENCY_PAYLOAD_MISMATCH",
+      lastError: "REPORT_IDEMPOTENCY_CONFLICT",
+    });
+  });
+
+
+  it("does not treat an unknown 409 code as the known idempotency conflict", async () => {
+    const database = createDatabase();
+    await saveReportOffline("account-a", "report-unknown-conflict", payload, database);
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: "SOME_OTHER_CONFLICT" } }), { status: 409 }),
+    );
+
+    const result = await syncPendingReports({
+      getSession: async () => session,
+      fetcher,
+      database,
+    });
+
+    expect(result.failed).toBe(1);
+    expect(result.retried).toBe(0);
+    expect((await listLocalReports("account-a", database))[0]).toMatchObject({
+      syncStatus: "failed",
+      lastError: "UNCLASSIFIED_CONFLICT:SOME_OTHER_CONFLICT",
     });
   });
 
