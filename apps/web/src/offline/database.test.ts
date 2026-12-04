@@ -104,9 +104,12 @@ describe("offline report persistence", () => {
   it("recovers interrupted syncing records after restart", async () => {
     const database = createDatabase();
     await saveReportOffline("account-a", "report-1", payload, database);
-    await markReportSyncing("account-a", "report-1", database);
+    const syncStartedAt = Date.parse("2026-12-04T00:00:00.000Z");
+    await markReportSyncing("account-a", "report-1", database, syncStartedAt);
 
-    expect(await recoverInterruptedSync("account-a", database)).toBe(1);
+    // A recent claim belongs to another active tab and must not be stolen.
+    expect(await recoverInterruptedSync("account-a", database, syncStartedAt + 30_000)).toBe(0);
+    expect(await recoverInterruptedSync("account-a", database, syncStartedAt + 3 * 60_000)).toBe(1);
     expect((await listLocalReports("account-a", database))[0].syncStatus).toBe("pending");
     expect(await listOutbox("account-a", database)).toHaveLength(1);
   });
