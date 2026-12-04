@@ -8,7 +8,6 @@ import {
   scheduleReportRetry,
   offlineDatabase,
   type OceanPulseDatabase,
-  type OutboxOperation,
 } from "./database.js";
 
 export interface SyncSession {
@@ -80,12 +79,18 @@ function retryAt(
   return new Date(now + Math.min(base * jitter, MAX_BACKOFF_MS)).toISOString();
 }
 
-function result(status: SyncRunStatus, attempted: number, synced: number, retried: number, failed: number): SyncRunResult {
+function makeResult(
+  status: SyncRunStatus,
+  attempted: number,
+  synced: number,
+  retried: number,
+  failed: number,
+): SyncRunResult {
   return { status, attempted, synced, retried, failed };
 }
 
 async function currentSession(
-  getSession: SyncOptions<Record<string, unknown>>["getSession"],
+  getSession: () => Promise<SyncSession | null>,
 ): Promise<SyncSession | null> {
   try {
     return await getSession();
@@ -108,11 +113,11 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
 
   const initialSession = await currentSession(options.getSession);
   if (!initialSession?.accountId || !initialSession.accessToken) {
-    return result("auth-required", 0, 0, 0, 0);
+    return makeResult("auth-required", 0, 0, 0, 0);
   }
   const accountId = initialSession.accountId;
 
-  await recoverInterruptedSync(accountId, database);
+  await recoverInterruptedSync(accountId, database, now());
   const operations = await listOutbox<TPayload>(accountId, database);
 
   let attempted = 0;
@@ -122,33 +127,33 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
 
   for (const operation of operations) {
     if (options.signal?.aborted) {
-      return result("aborted", attempted, synced, retried, failed);
+      return makeResult("aborted", attempted, synced, retried, failed);
     }
 
     const beforeClaim = await currentSession(options.getSession);
     if (!beforeClaim?.accessToken) {
-      return result("auth-required", attempted, synced, retried, failed);
+      return makeResult("auth-required", attempted, synced, retried, failed);
     }
     if (beforeClaim.accountId !== accountId) {
-      return result("session-changed", attempted, synced, retried, failed);
+      return makeResult("session-changed", attempted, synced, retried, failed);
     }
 
-    const claimed = await markReportSyncing(accountId, operation.clientReportId, database);
+    const claimed = await markReportSyncing(accountId, operation.clientReportId, database, now());
     if (!claimed) continue;
     attempted += 1;
 
     const activeSession = await currentSession(options.getSession);
     if (!activeSession?.accessToken) {
       await releaseReportForAuth(accountId, operation.clientReportId, "Authentication required.", database);
-      return result("auth-required", attempted, synced, retried, failed);
+      return makeResult("auth-required", attempted, synced, retried, failed);
     }
     if (activeSession.accountId !== accountId) {
       await releaseReportForAuth(accountId, operation.clientReportId, "Account changed before synchronization.", database);
-      return result("session-changed", attempted, synced, retried, failed);
+      return makeResult("session-changed", attempted, synced, retried, failed);
     }
     if (options.signal?.aborted) {
       await releaseReportForAuth(accountId, operation.clientReportId, "Synchronization paused.", database);
-      return result("aborted", attempted, synced, retried, failed);
+      return makeResult("aborted", attempted, synced, retried, failed);
     }
 
     if (!isRecord(operation.payload)) {
@@ -188,13 +193,9 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
     } catch {
       if (options.signal?.aborted) {
         await releaseReportForAuth(accountId, operation.clientReportId, "Synchronization paused.", database);
-        return result("aborted", attempted, synced, retried, failed);
+        return makeResult("aborted", attempted, synced, retried, failed);
       }
-      const retryAfter = retryAt(
-        operation.attempts + 1,
-        now(),
-        random,
-      );
+      const retryAfter = retryAt(operation.attempts + 1, now(), random);
       await scheduleReportRetry(
         accountId,
         operation.clientReportId,
@@ -210,7 +211,7 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
 
     if (response.status === 401) {
       await releaseReportForAuth(accountId, operation.clientReportId, "AUTHENTICATION_REQUIRED", database);
-      return result("auth-required", attempted, synced, retried, failed);
+      return makeResult("auth-required", attempted, synced, retried, failed);
     }
 
     if (response.status === 200 || response.status === 201) {
@@ -253,7 +254,5 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
     failed += 1;
   }
 
-  return result("completed", attempted, synced, retried, failed);
+  return makeResult("completed", attempted, synced, retried, failed);
 }
-
-export type { OutboxOperation };
