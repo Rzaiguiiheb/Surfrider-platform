@@ -1,3 +1,7 @@
+import {
+  listOutbox,
+  offlineDatabase,
+} from "./database.js";
 import { syncPendingReports, type SyncOptions, type SyncRunResult } from "./sync.js";
 
 export interface ForegroundSyncController {
@@ -7,7 +11,7 @@ export interface ForegroundSyncController {
 
 /**
  * Runs only while the page is active. It never relies on Background Sync:
- * startup, reconnect, visible-tab and explicit manual calls are the triggers.
+ * startup, reconnect, visible-tab, session changes and due retry times trigger it.
  */
 export function startForegroundSync<TPayload extends Record<string, unknown>>(
   options: SyncOptions<TPayload>,
@@ -16,6 +20,38 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
   let stopped = false;
   let active: Promise<SyncRunResult> | undefined;
   let activeController: AbortController | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  const database = options.database ?? offlineDatabase;
+
+  const clearRetryTimer = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = undefined;
+  };
+
+  const scheduleNextRetry = async () => {
+    if (stopped) return;
+    let session;
+    try {
+      session = await options.getSession();
+    } catch {
+      return;
+    }
+    if (stopped || !session?.accountId || !session.accessToken) return;
+
+    const queued = await listOutbox<Record<string, unknown>>(session.accountId, database);
+    const retryTimes = queued
+      .map((item) => item.retryAfter ? Date.parse(item.retryAfter) : Number.NaN)
+      .filter((time) => Number.isFinite(time));
+    if (retryTimes.length === 0 || stopped) return;
+
+    const nextRetryAt = Math.min(...retryTimes);
+    const delay = Math.max(0, Math.min(nextRetryAt - Date.now(), 15 * 60_000));
+    clearRetryTimer();
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      void run();
+    }, delay);
+  };
 
   const run = (): Promise<SyncRunResult> => {
     if (stopped) {
@@ -28,6 +64,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
       });
     }
     if (active) return active;
+    clearRetryTimer();
 
     activeController = new AbortController();
     const controller = activeController;
@@ -35,6 +72,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
       if (activeController === controller) {
         activeController = undefined;
         active = undefined;
+        void scheduleNextRetry();
       }
     });
     return active;
@@ -46,6 +84,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
   };
   const onSessionChanged = () => {
     const previous = active;
+    clearRetryTimer();
     activeController?.abort();
     if (previous) {
       void previous.finally(() => {
@@ -67,6 +106,7 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
     stop: () => {
       if (stopped) return;
       stopped = true;
+      clearRetryTimer();
       activeController?.abort();
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
