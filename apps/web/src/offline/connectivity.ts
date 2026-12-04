@@ -11,10 +11,14 @@ export interface ConnectivityMonitor {
  * is available, not that the API is reachable; callers must still handle fetch
  * failures and should offer forecast refresh rather than silently forcing it.
  */
+export type ConnectivityEventTarget = Pick<Window, "addEventListener" | "removeEventListener">;
+
 export function createConnectivityMonitor(
   onReconnect?: () => void,
+  eventTarget: ConnectivityEventTarget = window,
+  initiallyOnline = navigator.onLine,
 ): ConnectivityMonitor {
-  let state: ConnectivityState = navigator.onLine ? "online" : "offline";
+  let state: ConnectivityState = initiallyOnline ? "online" : "offline";
   const listeners = new Set<() => void>();
 
   const publish = (next: ConnectivityState) => {
@@ -27,8 +31,8 @@ export function createConnectivityMonitor(
 
   const onOnline = () => publish("online");
   const onOffline = () => publish("offline");
-  window.addEventListener("online", onOnline);
-  window.addEventListener("offline", onOffline);
+  eventTarget.addEventListener("online", onOnline);
+  eventTarget.addEventListener("offline", onOffline);
 
   return {
     getSnapshot: () => state,
@@ -37,8 +41,8 @@ export function createConnectivityMonitor(
       return () => listeners.delete(listener);
     },
     dispose: () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
+      eventTarget.removeEventListener("online", onOnline);
+      eventTarget.removeEventListener("offline", onOffline);
       listeners.clear();
     },
   };
