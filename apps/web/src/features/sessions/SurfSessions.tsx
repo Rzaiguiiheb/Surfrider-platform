@@ -72,6 +72,7 @@ export default function SurfSessions({ account }: { account: string | null }) {
     <h2 id="surf-log-title">Your surf log</h2>
     <p>Earn <strong>1 Surf Point for every complete 10 minutes</strong> you record in the water. Your lifetime points unlock a guaranteed reward at each 10,000-point milestone.</p>
     <p>Surf Points are not lost through the reward system. They have no cash value.</p>
+    <p className="muted surf-prototype-note">Session duration is self-reported in this prototype. Points and reward codes are stored in this browser’s local SurfQuest database; verified surf tracking and cross-device wallet sync are not connected yet.</p>
     {!account ? <p>Sign in to save your sessions and points on this device.</p> : <>
       <div className="metric-grid surf-points-summary">
         <article><strong>{tokens.toLocaleString()}</strong><span>Points available</span></article>
