@@ -25,7 +25,7 @@ export interface SyncRunResult {
   failed: number;
 }
 
-export interface SyncOptions<TPayload extends Record<string, unknown>> {
+export interface SyncOptions {
   getSession: () => Promise<SyncSession | null>;
   fetcher?: typeof fetch;
   apiUrl?: string;
@@ -103,8 +103,8 @@ async function currentSession(
  * Foreground, account-scoped at-least-once delivery. Server idempotency is
  * required to make retries safe after a lost acknowledgement.
  */
-export async function syncPendingReports<TPayload extends Record<string, unknown>>(
-  options: SyncOptions<TPayload>,
+export async function syncPendingReports(
+  options: SyncOptions,
 ): Promise<SyncRunResult> {
   const database = options.database ?? offlineDatabase;
   const fetcher = options.fetcher ?? fetch;
@@ -118,7 +118,7 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
   const accountId = initialSession.accountId;
 
   await recoverInterruptedSync(accountId, database, now());
-  const operations = await listOutbox<TPayload>(accountId, database);
+  const operations = await listOutbox<Record<string, unknown>>(accountId, database);
 
   let attempted = 0;
   let synced = 0;
