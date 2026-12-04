@@ -1,4 +1,5 @@
 import express from "express";
+import { join } from "node:path";
 import { errorHandler } from "./middleware/error.js";
 import { prisma } from "./lib/prisma.js";
 import { createHealthRouter } from "./routes/health.js";
@@ -13,6 +14,7 @@ export type AppDependencies = {
  reportService?:ReportService;
  verifyToken?:TokenVerifier;
  adminSubjects?:ReadonlySet<string>;
+ webDistPath?:string;
 };
 export function createApp(dependencies:AppDependencies={}) {
  const app=express();
@@ -28,6 +30,12 @@ export function createApp(dependencies:AppDependencies={}) {
  const adminSubjects=dependencies.adminSubjects??new Set((process.env.ADMIN_SUBJECTS??"").split(",").map(v=>v.trim()).filter(Boolean));
  app.use("/api/reports",createReportsRouter({service,verifyToken,adminSubjects}));
  app.use("/api/surf",createSurfRouter({database:prisma,verifyToken}));
+ if(dependencies.webDistPath){
+  const directory=dependencies.webDistPath;
+  app.get('/.vite/manifest.json',(_req,res)=>res.sendFile(join(directory,'.vite','manifest.json'),{dotfiles:'allow'}));
+  app.use(express.static(directory,{index:false}));
+  app.use((req,res,next)=>{if(req.method!=='GET'||/^\/(api|health)(\/|$)/.test(req.path)||!req.accepts('html')){next();return;}res.sendFile(join(directory,'index.html'));});
+ }
  app.use(errorHandler);
  return app;
 }

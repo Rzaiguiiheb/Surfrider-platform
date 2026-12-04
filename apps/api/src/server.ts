@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
 import { loadEnvironment } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
@@ -9,7 +10,7 @@ async function main() {
   await prisma.$connect();
 
   const server = createServer(
-    createApp({ healthCheckTimeoutMs: env.HEALTH_CHECK_TIMEOUT_MS }),
+    createApp({ healthCheckTimeoutMs: env.HEALTH_CHECK_TIMEOUT_MS, ...(env.NODE_ENV === 'production' ? { webDistPath: fileURLToPath(new URL('../../web/dist/', import.meta.url)) } : {}) }),
   );
 
   server.listen(env.PORT, () => {
