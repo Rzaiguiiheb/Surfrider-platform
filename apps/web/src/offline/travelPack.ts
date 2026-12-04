@@ -175,7 +175,10 @@ export interface QuizAnswerCacheOptions {
   cacheStorage: Pick<CacheStorage, "open">;
   origin: string;
   database?: TravelOfflineDatabase;
-  cacheName?: string;
+}
+
+function privateQuizCacheName(accountId: string): string {
+  return "ocean-pulse-quiz-" + encodeURIComponent(accountId);
 }
 
 function quizAnswerCacheKey(
@@ -196,7 +199,8 @@ export async function cacheSelectedQuizAnswer(
   record: QuizProgressRecord,
   options: QuizAnswerCacheOptions,
 ): Promise<void> {
-  const cache = await options.cacheStorage.open(options.cacheName ?? DEFAULT_CACHE_NAME);
+  if (!record.accountId.trim()) throw new Error("An account ID is required.");
+  const cache = await options.cacheStorage.open(privateQuizCacheName(record.accountId));
   const response = new Response(JSON.stringify(record), {
     headers: { "Content-Type": "application/json" },
   });
@@ -221,8 +225,20 @@ export async function readCachedQuizAnswer(
   identity: Pick<QuizProgressRecord, "accountId" | "quizId" | "questionId">,
   options: QuizAnswerCacheOptions,
 ): Promise<QuizProgressRecord | undefined> {
-  const cache = await options.cacheStorage.open(options.cacheName ?? DEFAULT_CACHE_NAME);
+  if (!identity.accountId.trim()) return undefined;
+  const cache = await options.cacheStorage.open(privateQuizCacheName(identity.accountId));
   const response = await cache.match(quizAnswerCacheKey(identity, options.origin));
   if (!response) return undefined;
-  return (await response.json()) as QuizProgressRecord;
+  const record = (await response.json()) as QuizProgressRecord;
+  return record.accountId === identity.accountId ? record : undefined;
+}
+
+
+/** Remove only this account's answer mirror on explicit sign-out. */
+export async function clearQuizAnswerCache(
+  accountId: string,
+  cacheStorage: Pick<CacheStorage, "delete">,
+): Promise<boolean> {
+  if (!accountId.trim()) return false;
+  return cacheStorage.delete(privateQuizCacheName(accountId));
 }
