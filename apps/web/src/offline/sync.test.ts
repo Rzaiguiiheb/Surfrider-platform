@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   listLocalReports,
   listOutbox,
+  markReportFailed,
   markReportSyncing,
   saveReportOffline,
+  scheduleReportRetry,
   OceanPulseDatabase,
 } from "./database.js";
 import { syncPendingReports, type SyncSession } from "./sync.js";
@@ -213,6 +215,27 @@ describe("foreground outbox synchronization", () => {
 
     expect(results.reduce((total, item) => total + item.attempted, 0)).toBe(1);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+
+  it("clears a pending retry timer when an item becomes terminally failed", async () => {
+    const database = createDatabase();
+    await saveReportOffline("account-a", "terminal-report", payload, database);
+    await markReportSyncing("account-a", "terminal-report", database);
+    await scheduleReportRetry(
+      "account-a",
+      "terminal-report",
+      "2026-12-04T00:05:00.000Z",
+      "NETWORK_ERROR",
+      database,
+    );
+
+    await markReportFailed("account-a", "terminal-report", "VALIDATION_ERROR", database);
+
+    const [report] = await listLocalReports("account-a", database);
+    const [operation] = await listOutbox("account-a", database);
+    expect(report?.syncStatus).toBe("failed");
+    expect(operation?.retryAfter).toBeUndefined();
   });
 
   it("does not claim an item before its retry-after time", async () => {
