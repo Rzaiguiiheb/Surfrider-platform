@@ -15,6 +15,7 @@ import {
 } from "./travelPack.js";
 import { createConnectivityMonitor, type ConnectivityEventTarget } from "./connectivity.js";
 import {
+  clearQuizAnswerCache,
   listDataDetectiveDecisions,
   queueDataDetectiveDecision,
   syncPendingDecisions,
@@ -106,16 +107,23 @@ describe("Getlink offline travel pack", () => {
 
   it("mirrors selected quiz answers into Cache API while keeping IndexedDB authoritative", async () => {
     const database = createDatabase();
-    const cacheRows = new Map<string, Response>();
-    const cache = {
-      put: vi.fn(async (key: RequestInfo | URL, response: Response) => {
-        cacheRows.set(String(key), response.clone());
-      }),
-      match: vi.fn(async (key: RequestInfo | URL) => cacheRows.get(String(key))?.clone()),
-    } as unknown as Cache;
+    const cacheRows = new Map<string, Map<string, Response>>();
     const cacheStorage = {
-      open: vi.fn().mockResolvedValue(cache),
-    } as unknown as Pick<CacheStorage, "open">;
+      open: vi.fn(async (name: string) => {
+        let rows = cacheRows.get(name);
+        if (!rows) {
+          rows = new Map<string, Response>();
+          cacheRows.set(name, rows);
+        }
+        return {
+          put: vi.fn(async (key: RequestInfo | URL, response: Response) => {
+            rows!.set(String(key), response.clone());
+          }),
+          match: vi.fn(async (key: RequestInfo | URL) => rows!.get(String(key))?.clone()),
+        } as unknown as Cache;
+      }),
+      delete: vi.fn(async (name: string) => cacheRows.delete(name)),
+    } as unknown as CacheStorage;
     const answer = {
       accountId: "account-a",
       quizId: "ocean-basics",
@@ -134,9 +142,31 @@ describe("Getlink offline travel pack", () => {
       cacheStorage,
       origin: "https://ocean.test",
     });
+    const otherAccountAnswer = {
+      ...answer,
+      accountId: "account-b",
+      selectedAnswerId: "answer-a",
+    };
+    await saveQuizAnswerOffline(otherAccountAnswer, {
+      database,
+      cacheStorage,
+      origin: "https://ocean.test",
+    });
+
+    const otherAccountCached = await readCachedQuizAnswer(otherAccountAnswer, {
+      database,
+      cacheStorage,
+      origin: "https://ocean.test",
+    });
 
     expect(result).toEqual({ savedToIndexedDB: true, cachedInCacheAPI: true });
     expect(cached).toMatchObject({ selectedAnswerId: "answer-c" });
+    expect(otherAccountCached).toMatchObject({ selectedAnswerId: "answer-a" });
+    expect(cacheStorage.open).toHaveBeenCalledWith("ocean-pulse-quiz-account-a");
+    expect(cacheStorage.open).toHaveBeenCalledWith("ocean-pulse-quiz-account-b");
+    expect(await clearQuizAnswerCache("account-a", cacheStorage)).toBe(true);
+    expect(await readCachedQuizAnswer(answer, { database, cacheStorage, origin: "https://ocean.test" })).toBeUndefined();
+    expect(await readCachedQuizAnswer(otherAccountAnswer, { database, cacheStorage, origin: "https://ocean.test" })).toMatchObject({ selectedAnswerId: "answer-a" });
     expect(await listQuizProgress("account-a", database)).toMatchObject([
       { selectedAnswerId: "answer-c" },
     ]);
