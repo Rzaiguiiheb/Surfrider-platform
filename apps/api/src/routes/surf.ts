@@ -1,0 +1,86 @@
+import { createHash } from 'node:crypto';
+import { Router } from 'express';
+import { z } from 'zod';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { createBearerAuthenticator, type TokenVerifier } from '../auth/token-verifier.js';
+
+const spots = [
+  { id: 'la-marsa', name: 'La Marsa, Tunisia', latitude: 36.887, longitude: 10.349 },
+  { id: 'hammamet', name: 'Hammamet, Tunisia', latitude: 36.392, longitude: 10.624 },
+  { id: 'biarritz', name: 'Biarritz, France', latitude: 43.484, longitude: -1.578 },
+];
+const products = [
+  { id: '8643795', category: 'surfboard', name: 'OLAIAN 100 reinforced 7’5” foam surfboard + leash', price: 279.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-7-5-84-l-leash/332610/m8643795' },
+  { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: 19.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522' },
+  { id: '8504033', category: 'wetsuit', name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: 94.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033' },
+  { id: '8403090', category: 'boots', name: 'OLAIAN 500 3 mm surf boots', price: 29.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090' },
+];
+const sessionSchema = z.object({ clientId: z.string().uuid(), spot: z.string().trim().min(1).max(100), minutes: z.number().int().min(10).max(600), notes: z.string().trim().max(500).default(''), recordedAt: z.string().datetime({ offset: true }) }).strict();
+const decisionSchema = z.object({ clientId: z.string().uuid(), source: z.string().trim().min(1).max(200), metric: z.string().trim().min(1).max(100), originalValue: z.number().finite(), proposedValue: z.number().finite(), action: z.enum(['accept', 'reject']), reason: z.string().trim().max(500).default('') }).strict();
+const failure = (code: string, message: string) => ({ error: { code, message } });
+
+export function createSurfRouter(deps: { database: PrismaClient; verifyToken: TokenVerifier; fetchForecast?: typeof fetch }) {
+  const router = Router();
+  router.get('/products', (req, res) => {
+    const category = typeof req.query.category === 'string' ? req.query.category.toLowerCase() : '';
+    res.json({ source: 'Example Decathlon France listings', pricesAreLive: false, pricesCheckedOn: '2026-12-04', products: products.filter(p => !category || p.category === category) });
+  });
+  router.get('/spots', (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 100) : '';
+    res.json({ source: 'Ocean Pulse example locations', spots: spots.filter(s => s.name.toLowerCase().includes(q)) });
+  });
+  router.get('/spots/:id/forecast', async (req, res) => {
+    const spot = spots.find(s => s.id === req.params.id);
+    if (!spot) { res.status(404).json(failure('NOT_FOUND', 'Spot not found.')); return; }
+    const params = new URLSearchParams({ latitude: String(spot.latitude), longitude: String(spot.longitude), current: 'wave_height,wave_period,swell_wave_height,sea_surface_temperature', timezone: 'GMT' });
+    try {
+      const response = await (deps.fetchForecast ?? fetch)('https://marine-api.open-meteo.com/v1/marine?' + params, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('Provider error');
+      const result: unknown = await response.json();
+      const parsed = z.object({ current: z.object({ time: z.string().min(1), wave_height: z.number().finite().nullable().optional(), wave_period: z.number().finite().nullable().optional(), swell_wave_height: z.number().finite().nullable().optional(), sea_surface_temperature: z.number().finite().nullable().optional() }) }).safeParse(result);
+      if (!parsed.success || !Object.values(parsed.data.current).some(value => typeof value === 'number')) throw new Error('Invalid provider response');
+      res.json({ spot, source: 'Open-Meteo Marine', retrievedAt: new Date().toISOString(), timezone: 'GMT', units: { wave_height: 'm', wave_period: 's', swell_wave_height: 'm', sea_surface_temperature: '°C' }, current: parsed.data.current, notice: 'Model forecast; not a safety assessment.' });
+    } catch { res.status(502).json(failure('FORECAST_UNAVAILABLE', 'Forecast is temporarily unavailable.')); }
+  });
+  const authenticate = createBearerAuthenticator(deps.verifyToken);
+  router.use('/sessions', async (req, res, next) => { try { res.locals.identity = await authenticate(req.header('authorization')); next(); } catch { res.status(401).json(failure('AUTHENTICATION_REQUIRED', 'A valid access token is required.')); } });
+  router.get('/sessions', async (_req, res, next) => { try { const ownerId = (res.locals.identity as { subject: string }).subject; const sessions = await deps.database.surfSession.findMany({ where: { ownerId }, orderBy: { recordedAt: 'desc' }, take: 100 }); res.json({ sessions: sessions.map(({ ownerId: _ownerId, payloadHash: _hash, ...session }) => session) }); } catch (error) { next(error); } });
+  router.post('/sessions', async (req, res, next) => {
+    const input = sessionSchema.safeParse(req.body);
+    if (!input.success || req.header('idempotency-key') !== input.data.clientId || !Number.isFinite(Date.parse(input.data.recordedAt))) { res.status(400).json(failure('INVALID_SESSION', 'Provide a valid session and matching Idempotency-Key.')); return; }
+    const ownerId = (res.locals.identity as { subject: string }).subject;
+    const data = { ...input.data, recordedAt: new Date(input.data.recordedAt) };
+    const payloadHash = createHash('sha256').update(JSON.stringify({ ...data, recordedAt: data.recordedAt.toISOString() })).digest('hex');
+    try {
+      let row; let replay = false;
+      try { row = await deps.database.surfSession.create({ data: { ...data, ownerId, payloadHash } }); }
+      catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+        row = await deps.database.surfSession.findUniqueOrThrow({ where: { ownerId_clientId: { ownerId, clientId: data.clientId } } }); replay = true;
+        if (row.payloadHash !== payloadHash) { res.status(409).json(failure('IDEMPOTENCY_CONFLICT', 'This session ID was used for different data.')); return; }
+      }
+      const { ownerId: _ownerId, payloadHash: _hash, ...session } = row;
+      res.status(replay ? 200 : 201).json({ session });
+    } catch (error) { next(error); }
+  });
+  router.use('/decisions', async (req, res, next) => { try { res.locals.identity = await authenticate(req.header('authorization')); next(); } catch { res.status(401).json(failure('AUTHENTICATION_REQUIRED', 'A valid access token is required.')); } });
+  router.get('/decisions', async (_req, res, next) => { try { const ownerId = (res.locals.identity as { subject: string }).subject; const rows = await deps.database.dataDecision.findMany({ where: { ownerId }, orderBy: { createdAt: 'desc' }, take: 100 }); res.json({ decisions: rows.map(({ ownerId: _ownerId, payloadHash: _hash, ...row }) => row) }); } catch (error) { next(error); } });
+  router.post('/decisions', async (req, res, next) => {
+    const input = decisionSchema.safeParse(req.body);
+    if (!input.success || req.header('idempotency-key') !== input.data.clientId) { res.status(400).json(failure('INVALID_DECISION', 'Provide a valid decision and matching Idempotency-Key.')); return; }
+    const ownerId = (res.locals.identity as { subject: string }).subject;
+    const payloadHash = createHash('sha256').update(JSON.stringify(input.data)).digest('hex');
+    try {
+      let row; let replay = false;
+      try { row = await deps.database.dataDecision.create({ data: { ...input.data, ownerId, payloadHash } }); }
+      catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+        row = await deps.database.dataDecision.findUniqueOrThrow({ where: { ownerId_clientId: { ownerId, clientId: input.data.clientId } } }); replay = true;
+        if (row.payloadHash !== payloadHash) { res.status(409).json(failure('IDEMPOTENCY_CONFLICT', 'This decision ID was used for different data.')); return; }
+      }
+      const { ownerId: _ownerId, payloadHash: _hash, ...decision } = row;
+      res.status(replay ? 200 : 201).json({ decision });
+    } catch (error) { next(error); }
+  });
+  return router;
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { equipmentFor, type Experience } from './checklist';
 
 // Reference prices from Decathlon France's public product pages, not a live feed.
@@ -10,6 +10,23 @@ const products = [
 ];
 
 export default function Equipment() {
+  const [catalog, setCatalog] = useState(products);
+  const [catalogSource, setCatalogSource] = useState('Saved example catalogue');
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/surf/products', { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('Catalogue unavailable');
+      const data: unknown = await response.json();
+      if (typeof data !== 'object' || data === null || !('products' in data) || !Array.isArray(data.products)) throw new Error('Invalid catalogue');
+      const entries: unknown[] = data.products;
+      const next = products.map(product => {
+        const match = entries.find((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null && 'url' in entry && entry.url === product.url);
+        return match && typeof match.price === 'number' && Number.isFinite(match.price) && match.currency === 'EUR' && typeof match.name === 'string' ? { ...product, name: match.name, price: `€${match.price.toFixed(2)}` } : product;
+      });
+      setCatalog(next); setCatalogSource('Catalogue loaded from Ocean Pulse');
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const [experience, setExperience] = useState<Experience>('beginner');
   const [cold, setCold] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
@@ -28,13 +45,13 @@ export default function Equipment() {
     <ul className="checklist">{items.map(item => <li key={item}><label className="check-line"><input type="checkbox" checked={checked.includes(item)} onChange={e => setChecked(previous => e.target.checked ? [...previous, item] : previous.filter(v => v !== item))}/>{item}</label></li>)}</ul>
     <button className="secondary" onClick={() => setChecked([])}>Reset checklist</button>
     <h3>Decathlon surf gear</h3>
-    <p className="muted">Example prices from indexed Decathlon France listings. These are not live prices: availability, size, shipping and prices can change and differ by country. Follow the links to check before buying.</p>
+    <p className="muted">{catalogSource}. Example prices from indexed Decathlon France listings. These are not live prices: availability, size, shipping and prices can change and differ by country. Follow the links to check before buying.</p>
     <div className="field-row">
       <label>Your weight (kg)<input type="number" min="1" max="300" value={weight} onChange={e => setWeight(e.target.value)}/></label>
       <label>Water temperature (°C)<input type="number" min="-2" max="40" value={temperature} onChange={e => setTemperature(e.target.value)}/></label>
     </div>
     <p className="muted">Use these optional inputs to compare the board and wetsuit with their published product guidance. Fit, ability, weather and local advice also matter.</p>
-    <div className="tiles">{products.map((product, index) => <article key={product.url}><h3>{product.name}</h3><strong>{product.price}</strong><p>{product.detail}</p>
+    <div className="tiles">{catalog.map((product, index) => <article key={product.url}><h3>{product.name}</h3><strong>{product.price}</strong><p>{product.detail}</p>
       {index === 0 && weight !== '' && Number(weight) > 0 && Number(weight) <= 300 && <p>{Number(weight) < 65 ? 'Your weight is within Decathlon’s stated beginner range for this board (under 65 kg).' : 'Decathlon lists this board for beginner adults under 65 kg; ask for a more suitable board.'}</p>}
       {index === 2 && temperature !== '' && Number(temperature) >= -2 && Number(temperature) <= 40 && <p>{Number(temperature) >= 12 && Number(temperature) <= 17 ? 'Your water temperature is within the listed range for this wetsuit.' : 'Your water temperature is outside the listed 12–17°C range; check alternatives and local advice.'}</p>}
       <a href={product.url} target="_blank" rel="noreferrer">View at Decathlon <span aria-hidden="true">↗</span></a></article>)}</div>

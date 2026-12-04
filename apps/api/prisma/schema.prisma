@@ -22,3 +22,35 @@ model Report {
   @@index([reporterId, createdAt])
   @@map("reports")
 }
+
+model SurfSession {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String
+  clientId String @db.Uuid
+  payloadHash String @db.Char(64)
+  spot String @db.VarChar(100)
+  minutes Int
+  notes String @db.VarChar(500)
+  recordedAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([ownerId, clientId])
+  @@index([ownerId, recordedAt])
+  @@map("surf_sessions")
+}
+
+model DataDecision {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String
+  clientId String @db.Uuid
+  payloadHash String @db.Char(64)
+  source String @db.VarChar(200)
+  metric String @db.VarChar(100)
+  originalValue Float
+  proposedValue Float
+  action String @db.VarChar(20)
+  reason String @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([ownerId, clientId])
+  @@index([ownerId, createdAt])
+  @@map("data_decisions")
+}

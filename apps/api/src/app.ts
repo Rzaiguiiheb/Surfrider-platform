@@ -3,6 +3,7 @@ import { errorHandler } from "./middleware/error.js";
 import { prisma } from "./lib/prisma.js";
 import { createHealthRouter } from "./routes/health.js";
 import { createReportsRouter } from "./routes/reports.js";
+import { createSurfRouter } from "./routes/surf.js";
 import { ReportService } from "./reports/report-service.js";
 import { createOidcTokenVerifier, type TokenVerifier } from "./auth/token-verifier.js";
 
@@ -26,6 +27,7 @@ export function createApp(dependencies:AppDependencies={}) {
  const service=dependencies.reportService??new ReportService(prisma);
  const adminSubjects=dependencies.adminSubjects??new Set((process.env.ADMIN_SUBJECTS??"").split(",").map(v=>v.trim()).filter(Boolean));
  app.use("/api/reports",createReportsRouter({service,verifyToken,adminSubjects}));
+ app.use("/api/surf",createSurfRouter({database:prisma,verifyToken}));
  app.use(errorHandler);
  return app;
 }

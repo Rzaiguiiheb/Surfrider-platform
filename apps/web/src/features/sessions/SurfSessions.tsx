@@ -1,6 +1,8 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getWallet, listSurfSessions, recordSurfSession, type SurfSession } from './surfDatabase';
+import { syncSurfSessions } from './syncSessions';
+import { subscribeToSession } from '../auth/session';
 
 export default function SurfSessions({ account }: { account: string | null }) {
   const [spot, setSpot] = useState('');
@@ -10,6 +12,12 @@ export default function SurfSessions({ account }: { account: string | null }) {
   const [tokens, setTokens] = useState(0);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const run = () => { void syncSurfSessions().catch(() => undefined); };
+    run(); window.addEventListener('online', run); const unsubscribe = subscribeToSession(run);
+    return () => { window.removeEventListener('online', run); unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     if (!account) return;
@@ -28,6 +36,7 @@ export default function SurfSessions({ account }: { account: string | null }) {
     setSaving(true);
     try {
       const result = await recordSurfSession(account, { spot, minutes: Number(minutes), notes });
+      void syncSurfSessions().catch(() => undefined);
       setMessage(`Session saved. You earned ${result.tokensEarned} tokens.`);
       setSpot(''); setMinutes('60'); setNotes('');
     } catch (error) {
@@ -49,7 +58,7 @@ export default function SurfSessions({ account }: { account: string | null }) {
         <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save session'}</button>
       </form>
       <p role="status">{message}</p>
-      {sessions.length > 0 && <><h3>Recent sessions</h3><ul>{sessions.slice(0, 5).map(session => <li key={session.sessionId}>{session.spot} · {session.minutes} min · +{session.tokensEarned} tokens · {new Date(session.recordedAt).toLocaleDateString()}</li>)}</ul></>}
+      {sessions.length > 0 && <><h3>Recent sessions</h3><ul>{sessions.slice(0, 5).map(session => <li key={session.sessionId}>{session.spot} · {session.minutes} min · +{session.tokensEarned} tokens · {new Date(session.recordedAt).toLocaleDateString()} · {session.syncedAt ? 'Saved to account' : 'On this device, awaiting sync'}</li>)}</ul></>}
     </>}
   </section>;
 }

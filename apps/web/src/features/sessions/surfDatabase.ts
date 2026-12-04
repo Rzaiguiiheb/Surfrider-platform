@@ -8,6 +8,7 @@ export interface SurfSession {
   notes: string;
   tokensEarned: number;
   recordedAt: string;
+  syncedAt?: string;
 }
 
 export interface SurfWallet { accountId: string; tokens: number }
