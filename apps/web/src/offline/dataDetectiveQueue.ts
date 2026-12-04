@@ -23,6 +23,12 @@ export type DecisionSender<TPayload> = (
   session: DecisionSession,
 ) => Promise<void>;
 
+function errorStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("status" in error)) return undefined;
+  const status = (error as { status?: unknown }).status;
+  return typeof status === "number" ? status : undefined;
+}
+
 async function readSession(
   getSession: () => Promise<DecisionSession | null>,
 ): Promise<DecisionSession | null> {
@@ -159,13 +165,16 @@ export async function syncPendingDecisions<TPayload>(
         lastError: undefined,
       });
       synced += 1;
-    } catch {
+    } catch (error) {
       await database.decisions.update([accountId, decision.decisionId], {
         status: "pending",
         syncStartedAt: undefined,
-        lastError: "SYNC_FAILED",
+        lastError: errorStatus(error) === 401 ? "AUTHENTICATION_REQUIRED" : "SYNC_FAILED",
       });
       retained += 1;
+      if (errorStatus(error) === 401) {
+        return { status: "auth-required", attempted, synced, retained };
+      }
     }
   }
 
