@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { equipmentFor, type Experience } from './checklist';
+import GearImage, { productImageUrl, type GearCategory } from './GearImage';
 
 // Reference prices from Decathlon France's public product pages, not a live feed.
-const products = [
-  { name: 'OLAIAN 100 reinforced 7’5” foam surfboard + leash', price: '€279.99', detail: 'An example beginner board; check its size and suitability for your weight.', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-7-5-84-l-leash/332610/m8643795' },
-  { name: 'Decathlon 500 7’ surf leash', price: '€19.99', detail: 'Choose a leash suited to your board and conditions.', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522' },
-  { name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: '€94.99', detail: 'Decathlon lists this wetsuit for water temperatures of 12–17°C.', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033' },
-  { name: 'OLAIAN 500 3 mm surf boots', price: '€29.99', detail: 'For colder water and foot protection.', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090' },
+type CatalogProduct = { id: string; category: GearCategory; name: string; price: string; detail: string; url: string; imageUrl?: string };
+const products: CatalogProduct[] = [
+  { id: '8643795', category: 'surfboard', name: 'OLAIAN 100 reinforced 7’5” foam surfboard + leash', price: '€279.99', detail: 'An example beginner board; check its size and suitability for your weight.', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-7-5-84-l-leash/332610/m8643795' },
+  { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: '€19.99', detail: 'Choose a leash suited to your board and conditions.', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522' },
+  { id: '8504033', category: 'wetsuit', name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: '€94.99', detail: 'Decathlon lists this wetsuit for water temperatures of 12–17°C.', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033' },
+  { id: '8403090', category: 'boots', name: 'OLAIAN 500 3 mm surf boots', price: '€29.99', detail: 'For colder water and foot protection.', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090' },
 ];
 
 export default function Equipment() {
@@ -20,8 +22,11 @@ export default function Equipment() {
       if (typeof data !== 'object' || data === null || !('products' in data) || !Array.isArray(data.products)) throw new Error('Invalid catalogue');
       const entries: unknown[] = data.products;
       const next = products.map(product => {
-        const match = entries.find((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null && 'url' in entry && entry.url === product.url);
-        return match && typeof match.price === 'number' && Number.isFinite(match.price) && match.currency === 'EUR' && typeof match.name === 'string' ? { ...product, name: match.name, price: `€${match.price.toFixed(2)}` } : product;
+        const match = entries.find((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null && 'id' in entry && entry.id === product.id);
+        if (!match) return product;
+        const price = typeof match.price === 'number' && Number.isFinite(match.price) && match.price >= 0 && match.currency === 'EUR'
+          ? `€${match.price.toFixed(2)}` : product.price;
+        return { ...product, name: typeof match.name === 'string' && match.name.trim() ? match.name : product.name, price, imageUrl: productImageUrl(match.imageUrl) };
       });
       setCatalog(next); setCatalogSource('Catalogue loaded from Ocean Pulse');
     }).catch(() => undefined);
@@ -51,9 +56,9 @@ export default function Equipment() {
       <label>Water temperature (°C)<input type="number" min="-2" max="40" value={temperature} onChange={e => setTemperature(e.target.value)}/></label>
     </div>
     <p className="muted">Use these optional inputs to compare the board and wetsuit with their published product guidance. Fit, ability, weather and local advice also matter.</p>
-    <div className="tiles">{catalog.map((product, index) => <article key={product.url}><h3>{product.name}</h3><strong>{product.price}</strong><p>{product.detail}</p>
-      {index === 0 && weight !== '' && Number(weight) > 0 && Number(weight) <= 300 && <p>{Number(weight) < 65 ? 'Your weight is within Decathlon’s stated beginner range for this board (under 65 kg).' : 'Decathlon lists this board for beginner adults under 65 kg; ask for a more suitable board.'}</p>}
-      {index === 2 && temperature !== '' && Number(temperature) >= -2 && Number(temperature) <= 40 && <p>{Number(temperature) >= 12 && Number(temperature) <= 17 ? 'Your water temperature is within the listed range for this wetsuit.' : 'Your water temperature is outside the listed 12–17°C range; check alternatives and local advice.'}</p>}
+    <div className="tiles">{catalog.map(product => <article key={product.id}><GearImage category={product.category} name={product.name} url={product.imageUrl}/><h3>{product.name}</h3><strong>{product.price}</strong><p>{product.detail}</p>
+      {product.category === 'surfboard' && weight !== '' && Number(weight) > 0 && Number(weight) <= 300 && <p>{Number(weight) < 65 ? 'Your weight is within Decathlon’s stated beginner range for this board (under 65 kg).' : 'Decathlon lists this board for beginner adults under 65 kg; ask for a more suitable board.'}</p>}
+      {product.category === 'wetsuit' && temperature !== '' && Number(temperature) >= -2 && Number(temperature) <= 40 && <p>{Number(temperature) >= 12 && Number(temperature) <= 17 ? 'Your water temperature is within the listed range for this wetsuit.' : 'Your water temperature is outside the listed 12–17°C range; check alternatives and local advice.'}</p>}
       <a href={product.url} target="_blank" rel="noreferrer">View at Decathlon <span aria-hidden="true">↗</span></a></article>)}</div>
     <p className="muted">These links lead to Decathlon’s shop. Surf tokens in this demo cannot be used to pay for real products.</p>
   </section>;

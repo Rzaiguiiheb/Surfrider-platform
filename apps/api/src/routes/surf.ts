@@ -10,10 +10,10 @@ const spots = [
   { id: 'biarritz', name: 'Biarritz, France', latitude: 43.484, longitude: -1.578 },
 ];
 const products = [
-  { id: '8643795', category: 'surfboard', name: 'OLAIAN 100 reinforced 7’5” foam surfboard + leash', price: 279.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-7-5-84-l-leash/332610/m8643795' },
-  { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: 19.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522' },
-  { id: '8504033', category: 'wetsuit', name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: 94.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033' },
-  { id: '8403090', category: 'boots', name: 'OLAIAN 500 3 mm surf boots', price: 29.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090' },
+  { id: '8643795', category: 'surfboard', name: 'OLAIAN 100 reinforced 7’5” foam surfboard + leash', price: 279.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-7-5-84-l-leash/332610/m8643795', imageUrl: 'https://decathlon.gp/cdn/shop/files/pic_4900e0cb-7970-48c3-aa09-9479ba13eb55.jpg?v=1793260912&width=640' },
+  { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: 19.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522', imageUrl: 'https://contents.mediadecathlon.com/p2793480/k$0504432e41f1f68706ce2db97778e6bc/picture.jpg?f=640x0' },
+  { id: '8504033', category: 'wetsuit', name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: 94.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033', imageUrl: 'https://contents.mediadecathlon.com/p2986408/k$393e28b2510c508bab4d3a7cc46a3a88/picture.jpg?f=640x0' },
+  { id: '8403090', category: 'boots', name: 'OLAIAN 500 3 mm surf boots', price: 29.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090', imageUrl: 'https://contents.mediadecathlon.com/p1300267/k$6ee0d37da87cf809526f32efd2b21bbf/picture.jpg?f=640x0' },
 ];
 const sessionSchema = z.object({ clientId: z.string().uuid(), spot: z.string().trim().min(1).max(100), minutes: z.number().int().min(10).max(600), notes: z.string().trim().max(500).default(''), recordedAt: z.string().datetime({ offset: true }) }).strict();
 const decisionSchema = z.object({ clientId: z.string().uuid(), source: z.string().trim().min(1).max(200), metric: z.string().trim().min(1).max(100), originalValue: z.number().finite(), proposedValue: z.number().finite(), action: z.enum(['accept', 'reject']), reason: z.string().trim().max(500).default('') }).strict();

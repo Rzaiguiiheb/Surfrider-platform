@@ -21,6 +21,19 @@ describe('surf API', () => {
     const products = await request(api).get('/api/surf/products?category=wetsuit');
     expect(products.body.pricesAreLive).toBe(false); expect(products.body.products).toHaveLength(1);
   });
+  it('provides a distinct product photo URL for each catalogue SKU', async () => {
+    const { api } = app();
+    const response = await request(api).get('/api/surf/products');
+    expect(response.status).toBe(200);
+    const products: { id: string; imageUrl: string }[] = response.body.products;
+    expect(products.map(product => product.id)).toEqual(['8643795', '8882522', '8504033', '8403090']);
+    expect(new Set(products.map(product => product.imageUrl)).size).toBe(products.length);
+    for (const { imageUrl } of products) {
+      const url = new URL(imageUrl);
+      expect(url.protocol).toBe('https:');
+      expect(['contents.mediadecathlon.com', 'decathlon.gp']).toContain(url.hostname);
+    }
+  });
   it('handles unknown spots and provider outages', async () => {
     const { api } = app();
     expect((await request(api).get('/api/surf/spots/unknown/forecast')).status).toBe(404);
