@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
-import { coastalPoints, fetchConditions, type CoastalConditions } from './conditionsData';
+import { coastalPoints, fetchConditions, type CoastalConditions, type CoastalPoint } from './conditionsData';
+
+const pointsByCountry = new Map<string, CoastalPoint[]>();
+for (const point of coastalPoints) {
+  const group = pointsByCountry.get(point.country);
+  if (group) group.push(point);
+  else pointsByCountry.set(point.country, [point]);
+}
 
 export default function Conditions({ online }: { online: boolean }) {
-  const [index, setIndex] = useState(0);
+  const [spotId, setSpotId] = useState('la-marsa');
   const [snapshot, setSnapshot] = useState<{ spotId: string; forecast: CoastalConditions } | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [request, setRequest] = useState(0);
-  const point = coastalPoints[index] ?? coastalPoints[0]!;
+  const point = coastalPoints.find(candidate => candidate.id === spotId) ?? coastalPoints[0]!;
   const data = snapshot?.spotId === point.id ? snapshot.forecast : null;
 
   useEffect(() => {
@@ -39,7 +46,11 @@ export default function Conditions({ online }: { online: boolean }) {
   const formatHourValue = (value: number | null, unit: string) => value === null ? 'Unavailable' : `${value} ${unit}`;
 
   return <section className="panel" aria-labelledby="conditions-title"><p className="eyebrow dark">SURFRIDER · COASTAL EXPLORATION</p><h2 id="conditions-title">Ocean conditions</h2><p>Explore weather and marine model forecasts for selected coastal areas.</p>
-    <div className="field-row"><label>Coastal point<select value={index} onChange={e => { setIndex(Number(e.target.value)); setState('idle'); }}>{coastalPoints.map((p,i) => <option value={i} key={p.id}>{p.name}</option>)}</select></label><button disabled={!online || state === 'loading'} onClick={() => setRequest(v => v+1)}>Refresh forecast</button></div>
+    <div className="field-row"><label>Coastal point<select value={point.id} onChange={e => { setSpotId(e.target.value); setState('idle'); }}>
+      {Array.from(pointsByCountry, ([country, points]) => <optgroup key={country} label={country}>
+        {points.map(spot => <option key={spot.id} value={spot.id}>{spot.label}</option>)}
+      </optgroup>)}
+    </select></label><button disabled={!online || state === 'loading'} onClick={() => setRequest(v => v+1)}>Refresh forecast</button></div>
     <p role="status">{message}</p>
     {data && <>
       <div className="metric-grid">{metrics.map(([label,value,unit]) => <article key={label}><span>{label}</span><strong>{value === null ? 'Unavailable' : value.toFixed(unit === '°' ? 0 : 1) + ' ' + unit}</strong></article>)}</div>

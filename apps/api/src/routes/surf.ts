@@ -1,14 +1,10 @@
 import { createHash } from 'node:crypto';
+import { coastalPoints } from '@ocean-pulse/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { createBearerAuthenticator, type TokenVerifier } from '../auth/token-verifier.js';
 
-const spots = [
-  { id: 'la-marsa', name: 'La Marsa, Tunisia', latitude: 36.887, longitude: 10.349 },
-  { id: 'hammamet', name: 'Hammamet, Tunisia', latitude: 36.392, longitude: 10.624 },
-  { id: 'biarritz', name: 'Biarritz, France', latitude: 43.484, longitude: -1.578 },
-];
 const products = [
   { id: '8643795', category: 'surfboard', name: 'OLAIAN 100 reinforced 7’5” foam surfboard + leash', price: 279.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-7-5-84-l-leash/332610/m8643795', imageUrl: 'https://decathlon.gp/cdn/shop/files/pic_4900e0cb-7970-48c3-aa09-9479ba13eb55.jpg?v=1793260912&width=640' },
   { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: 19.99, currency: 'EUR', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522', imageUrl: 'https://contents.mediadecathlon.com/p2793480/k$0504432e41f1f68706ce2db97778e6bc/picture.jpg?f=640x0' },
@@ -81,11 +77,12 @@ export function createSurfRouter(deps: { database: PrismaClient; verifyToken: To
     res.json({ source: 'Example Decathlon France listings', pricesAreLive: false, pricesCheckedOn: '2026-12-04', products: products.filter(p => !category || p.category === category) });
   });
   router.get('/spots', (req, res) => {
-    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 100) : '';
-    res.json({ source: 'Ocean Pulse example locations', spots: spots.filter(s => s.name.toLowerCase().includes(q)) });
+    const normalise = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    const q = typeof req.query.q === 'string' ? normalise(req.query.q.trim().slice(0, 100)) : '';
+    res.json({ source: 'Ocean Pulse coastal forecast points', spots: coastalPoints.filter(spot => normalise(spot.name).includes(q) || spot.id.includes(q)) });
   });
   router.get('/spots/:id/forecast', async (req, res) => {
-    const spot = spots.find(s => s.id === req.params.id);
+    const spot = coastalPoints.find(s => s.id === req.params.id);
     if (!spot) { res.status(404).json(failure('NOT_FOUND', 'Spot not found.')); return; }
     const fetcher = deps.fetchForecast ?? fetch;
     const [current, weather] = await Promise.all([

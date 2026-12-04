@@ -21,6 +21,30 @@ describe('surf API', () => {
     const products = await request(api).get('/api/surf/products?category=wetsuit');
     expect(products.body.pricesAreLive).toBe(false); expect(products.body.products).toHaveLength(1);
   });
+  it('exposes all coastal points and finds named Tunisian beaches without accents', async () => {
+    const { api } = app();
+    const catalogue = await request(api).get('/api/surf/spots');
+    expect(catalogue.status).toBe(200);
+    expect(catalogue.body.spots.length).toBeGreaterThanOrEqual(45);
+    const ids = catalogue.body.spots.map((spot: { id: string }) => spot.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const tunisia = await request(api).get('/api/surf/spots').query({ q: 'Tunisia' });
+    expect(tunisia.body.spots.length).toBeGreaterThanOrEqual(20);
+    const beach = await request(api).get('/api/surf/spots').query({ q: 'sidi bou said' });
+    expect(beach.body.spots).toMatchObject([{ id: 'sidi-bou-said-beach', country: 'Tunisia', latitude: 36.86605, longitude: 10.34813 }]);
+  });
+  it('uses the selected Tunisian beach coordinates in both forecasts', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ current: { time: '2026-12-04T06:00', wave_height: 1, temperature_2m: 18 } }));
+    const response = await request(app(fetcher).api).get('/api/surf/spots/cap-serrat-beach/forecast');
+    expect(response.status).toBe(200);
+    expect(response.body.spot.id).toBe('cap-serrat-beach');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    for (const [input] of fetcher.mock.calls) {
+      const url = new URL(String(input));
+      expect(url.searchParams.get('latitude')).toBe('37.21844');
+      expect(url.searchParams.get('longitude')).toBe('9.22591');
+    }
+  });
   it('provides a distinct product photo URL for each catalogue SKU', async () => {
     const { api } = app();
     const response = await request(api).get('/api/surf/products');

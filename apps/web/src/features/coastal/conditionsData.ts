@@ -1,9 +1,6 @@
-export interface CoastalPoint { id: string; name: string }
-export const coastalPoints: readonly CoastalPoint[] = [
-  { id: 'la-marsa', name: 'La Marsa, Tunisia' },
-  { id: 'hammamet', name: 'Hammamet, Tunisia' },
-  { id: 'biarritz', name: 'Biarritz, France' },
-];
+export { coastalPoints } from '@ocean-pulse/shared';
+export type { CoastalPoint } from '@ocean-pulse/shared';
+import type { CoastalPoint } from '@ocean-pulse/shared';
 export interface MarineConditions { time: string; waveHeight: number | null; wavePeriod: number | null; swellHeight: number | null; seaTemperature: number | null }
 interface CoastalWeather { time: string; airTemperature: number | null; windSpeed: number | null; windGusts: number | null; windDirection: number | null }
 interface HourlyWeather { time: string; temperature: number | null; humidity: number | null; windSpeed: number | null }
@@ -49,7 +46,7 @@ export function parseForecast(input: unknown): CoastalConditions {
   }).slice(0, 6) : [];
   return { marine, weather, hourly, retrievedAt: payload.retrievedAt };
 }
-export async function fetchConditions(point: CoastalPoint, signal: AbortSignal): Promise<CoastalConditions> {
+export async function fetchConditions(point: Pick<CoastalPoint, 'id'>, signal: AbortSignal): Promise<CoastalConditions> {
   const response = await fetch(`/api/surf/spots/${encodeURIComponent(point.id)}/forecast`, { signal, cache: 'no-store' });
   if (!response.ok) throw new Error('Open-Meteo forecast unavailable');
   return parseForecast(await response.json());
