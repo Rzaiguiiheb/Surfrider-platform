@@ -30,8 +30,9 @@ approved request/response contract in Issue #6 is frozen.
   responses remain locally available for user attention.
 - A lost acknowledgement retries the same key. The backend must enforce
   idempotency for one database effect.
-- Triggers are app startup, reconnect, visible-tab and explicit manual calls.
-  No Background Sync guarantee is assumed; a closed app cannot run this worker.
+- Triggers are app startup, reconnect, visible-tab and explicit manual calls;
+  the foreground controller also schedules due retries while the page remains
+  active. No Background Sync guarantee is assumed; a closed app cannot run this worker.
 
 ## PWA cache policy
 
