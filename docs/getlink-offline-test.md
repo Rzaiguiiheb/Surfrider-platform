@@ -26,6 +26,18 @@ requirement.
 5. Confirm that forecast/API responses and authenticated/admin data are not
    included in the static cache.
 
+## Reconnect integration
+
+Wire the connectivity monitor's offline-to-online callback to:
+- run the Data Detective decision sender with the active verified session;
+- invoke the M1.4 pollution-report sync controller;
+- show a **Refresh forecasts** prompt without automatically replacing cached data.
+
+The decision sender must use the stable `decisionId` as its idempotency key. The
+server route is intentionally injected rather than guessed because it is not yet
+part of the shared API contract. Local `accountId` must be the verified session
+subject; access tokens are not stored in the travel database.
+
 ## Real 35-minute run
 
 Record the browser, OS/device, app build/commit, start time and end time.
