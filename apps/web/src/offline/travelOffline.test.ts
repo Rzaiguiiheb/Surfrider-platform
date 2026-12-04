@@ -9,13 +9,13 @@ import {
   TravelOfflineDatabase,
 } from "./travelDatabase.js";
 import {
+  clearQuizAnswerCache,
   prepareTraversal,
   readCachedQuizAnswer,
   saveQuizAnswerOffline,
 } from "./travelPack.js";
-import { createConnectivityMonitor, type ConnectivityEventTarget } from "./connectivity.js";
+import { createConnectivityMonitor } from "./connectivity.js";
 import {
-  clearQuizAnswerCache,
   listDataDetectiveDecisions,
   queueDataDetectiveDecision,
   syncPendingDecisions,
@@ -173,7 +173,7 @@ describe("Getlink offline travel pack", () => {
   });
 
   it("announces offline-to-online transitions once and can be disposed", () => {
-    const eventTarget = new EventTarget() as unknown as ConnectivityEventTarget;
+    const eventTarget = new EventTarget();
     const onReconnect = vi.fn();
     const listener = vi.fn();
     const monitor = createConnectivityMonitor(onReconnect, eventTarget, false);
@@ -193,10 +193,10 @@ describe("Getlink offline travel pack", () => {
 
   it("synchronizes Data Detective decisions independently and retains failed items", async () => {
     const database = createDatabase();
-    await queueDataDetectiveDecision("account-a", { checkId: "check-1", decision: "accept" }, database, "decision-a");
-    await queueDataDetectiveDecision("account-a", { checkId: "check-2", decision: "review" }, database, "decision-b");
+    await queueDataDetectiveDecision("account-a", { checkId: "check-1", decision: "accept" }, database, "11111111-1111-4111-8111-111111111111");
+    await queueDataDetectiveDecision("account-a", { checkId: "check-2", decision: "review" }, database, "22222222-2222-4222-8222-222222222222");
     const sender = vi.fn(async (decision: { decisionId: string }) => {
-      if (decision.decisionId === "decision-b") throw new Error("temporary network failure");
+      if (decision.decisionId === "22222222-2222-4222-8222-222222222222") throw new Error("temporary network failure");
     });
 
     const result = await syncPendingDecisions(
@@ -207,8 +207,8 @@ describe("Getlink offline travel pack", () => {
 
     expect(result).toMatchObject({ status: "completed", attempted: 2, synced: 1, retained: 1 });
     const decisions = await listDataDetectiveDecisions("account-a", database);
-    expect(decisions.find((item) => item.decisionId === "decision-a")?.status).toBe("synced");
-    expect(decisions.find((item) => item.decisionId === "decision-b")).toMatchObject({
+    expect(decisions.find((item) => item.decisionId === "11111111-1111-4111-8111-111111111111")?.status).toBe("synced");
+    expect(decisions.find((item) => item.decisionId === "22222222-2222-4222-8222-222222222222")).toMatchObject({
       status: "pending",
       lastError: "SYNC_FAILED",
     });
@@ -216,8 +216,8 @@ describe("Getlink offline travel pack", () => {
 
   it("stops decision delivery when the signed-in account changes", async () => {
     const database = createDatabase();
-    await queueDataDetectiveDecision("account-a", { checkId: "check-1" }, database, "decision-a");
-    await queueDataDetectiveDecision("account-a", { checkId: "check-2" }, database, "decision-b");
+    await queueDataDetectiveDecision("account-a", { checkId: "check-1" }, database, "11111111-1111-4111-8111-111111111111");
+    await queueDataDetectiveDecision("account-a", { checkId: "check-2" }, database, "22222222-2222-4222-8222-222222222222");
     const getSession = vi.fn<() => Promise<typeof session | null>>()
       .mockResolvedValueOnce(session)
       .mockResolvedValueOnce(session)
@@ -234,7 +234,7 @@ describe("Getlink offline travel pack", () => {
 
   it("pauses decision delivery on authentication expiry without deleting the queue", async () => {
     const database = createDatabase();
-    await queueDataDetectiveDecision("account-a", { checkId: "check-1" }, database, "decision-a");
+    await queueDataDetectiveDecision("account-a", { checkId: "check-1" }, database, "11111111-1111-4111-8111-111111111111");
     const sender = vi.fn().mockRejectedValue(Object.assign(new Error("expired"), { status: 401 }));
 
     const result = await syncPendingDecisions(async () => session, sender, database);
