@@ -42,3 +42,9 @@ button:not(:disabled):active,.primary-link:active,.outline-link:active,.header-a
 .feature-equipment .gear-buy-button:hover{transform:translateY(-2px);box-shadow:0 13px 26px #0077ff48}
 @media(max-width:600px){.feature-equipment .gear-product-grid{grid-template-columns:1fr;gap:1rem}.feature-equipment .gear-product-card{padding:.55rem;border-radius:1.3rem}.feature-equipment .gear-product-photo{height:clamp(220px,68vw,320px)}.feature-equipment .gear-product-copy{padding:.8rem .55rem .5rem}}
 @media(prefers-reduced-motion:reduce){.feature-equipment .gear-buy-button{transition:none}}
+
+
+/* Full SurfQuest surfer-and-wave wordmark, matching the supplied reference. */
+.brand .brand-wordmark{display:block;width:clamp(150px,15vw,190px);height:54px;object-fit:contain;flex:0 0 auto}
+.brand span{display:none}
+@media(max-width:600px){.brand .brand-wordmark{width:clamp(126px,34vw,158px);height:44px}}
