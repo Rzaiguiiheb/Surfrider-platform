@@ -1,4 +1,5 @@
 import {
+  listLocalReports,
   listOutbox,
   offlineDatabase,
 } from "./database.js";
@@ -33,10 +34,16 @@ export function startForegroundSync<TPayload extends Record<string, unknown>>(
     const session = await options.getSession().catch(() => null);
     if (stopped || !session?.accountId || !session.accessToken) return;
 
-    const queued = await listOutbox<Record<string, unknown>>(session.accountId, database);
-    const retryTimes = queued
-      .map((item) => item.retryAfter ? Date.parse(item.retryAfter) : Number.NaN)
-      .filter((time) => Number.isFinite(time));
+    const [queued, reports] = await Promise.all([
+      listOutbox<Record<string, unknown>>(session.accountId, database),
+      listLocalReports(session.accountId, database),
+    ]);
+    const retryTimes = [
+      ...queued.map((item) => item.retryAfter ? Date.parse(item.retryAfter) : Number.NaN),
+      ...reports
+        .filter((report) => report.syncStatus === "syncing" && report.syncStartedAt)
+        .map((report) => Date.parse(report.syncStartedAt!) + 2 * 60_000),
+    ].filter((time) => Number.isFinite(time));
     if (retryTimes.length === 0 || stopped) return;
 
     const nextRetryAt = Math.min(...retryTimes);
