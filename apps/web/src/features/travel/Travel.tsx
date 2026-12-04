@@ -1,6 +1,6 @@
 import { useEffect,useState } from 'react';
 import { liveQuery } from 'dexie';
-import { coastalPoints } from '../coastal/conditions';
+import { coastalPoints } from '../coastal/conditionsData';
 import { equipmentFor } from '../equipment/checklist';
 import { getTravelPackSummary,listQuizProgress,listTravelContent,type TravelPackSummary,type QuizProgressRecord,type TravelContentRecord } from '../../offline/travelDatabase';
 import { prepareTraversal,saveQuizAnswerOffline } from '../../offline/travelPack';

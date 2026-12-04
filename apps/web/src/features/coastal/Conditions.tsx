@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { coastalPoints, fetchConditions, type MarineConditions } from './conditions';
+import { coastalPoints, fetchConditions, type MarineConditions } from './conditionsData';
 export default function Conditions({ online }: { online: boolean }) {
   const [index, setIndex] = useState(0);
   const [data, setData] = useState<MarineConditions | null>(null);

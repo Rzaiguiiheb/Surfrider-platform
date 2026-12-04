@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseConditions } from './coastal/conditions';
+import { parseConditions } from './coastal/conditionsData';
 import { equipmentFor } from './equipment/checklist';
 describe('marine forecast parser', () => {
   it('preserves real zero readings and missing values', () => expect(parseConditions({ current: { time: '2026-12-04T10:00', wave_height: 0, wave_period: 6, swell_wave_height: null } })).toMatchObject({ waveHeight: 0, wavePeriod: 6, swellHeight: null, seaTemperature: null }));
