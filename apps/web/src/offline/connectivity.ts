@@ -11,7 +11,7 @@ export interface ConnectivityMonitor {
  * is available, not that the API is reachable; callers must still handle fetch
  * failures and should offer forecast refresh rather than silently forcing it.
  */
-export type ConnectivityEventTarget = Pick<Window, "addEventListener" | "removeEventListener">;
+export type ConnectivityEventTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
 export function createConnectivityMonitor(
   onReconnect?: () => void,
