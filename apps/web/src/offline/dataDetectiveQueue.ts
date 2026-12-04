@@ -18,7 +18,7 @@ export interface DecisionSyncResult {
   retained: number;
 }
 
-export type DecisionSender<TPayload> = (
+export type DecisionSender<TPayload = unknown> = (
   decision: DataDetectiveDecision<TPayload>,
   session: DecisionSession,
 ) => Promise<void>;
@@ -43,7 +43,7 @@ export async function queueDataDetectiveDecision<TPayload>(
   accountId: string,
   payload: TPayload,
   database: TravelOfflineDatabase = travelOfflineDatabase,
-  decisionId = crypto.randomUUID(),
+  decisionId: string = crypto.randomUUID(),
 ): Promise<string> {
   if (!accountId.trim()) throw new Error("An account ID is required.");
   if (!decisionId.trim()) throw new Error("A stable decision ID is required.");
@@ -90,12 +90,13 @@ export async function recoverInterruptedDecisionSync(
 /**
  * The server adapter is injected because the Data Detective decision endpoint
  * is not yet part of the shared API contract. It must use decisionId as its
- * idempotency key. Successful items are retained as synced history; failures
+ * idempotency key. Stored payloads are unknown until the sender validates them.
+ * Successful items are retained as synced history; failures
  * remain pending and do not block other decisions.
  */
-export async function syncPendingDecisions<TPayload>(
+export async function syncPendingDecisions(
   getSession: () => Promise<DecisionSession | null>,
-  sender: DecisionSender<TPayload>,
+  sender: DecisionSender<unknown>,
   database: TravelOfflineDatabase = travelOfflineDatabase,
   now = Date.now,
 ): Promise<DecisionSyncResult> {
