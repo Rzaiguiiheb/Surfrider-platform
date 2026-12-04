@@ -141,15 +141,14 @@ export async function syncPendingDecisions<TPayload>(
 
     const activeSession = await readSession(getSession);
     if (!activeSession?.accessToken || activeSession.accountId !== accountId) {
+      const accountChanged = Boolean(activeSession?.accountId && activeSession.accountId !== accountId);
       await database.decisions.update([accountId, decision.decisionId], {
         status: "pending",
         syncStartedAt: undefined,
-        lastError: "SESSION_CHANGED",
+        lastError: accountChanged ? "SESSION_CHANGED" : "AUTHENTICATION_REQUIRED",
       });
       return {
-        status: activeSession?.accountId && activeSession.accountId !== accountId
-          ? "session-changed"
-          : "auth-required",
+        status: accountChanged ? "session-changed" : "auth-required",
         attempted,
         synced,
         retained,
