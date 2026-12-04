@@ -108,7 +108,7 @@ export default function Roulette({ account }: { account: string | null }) {
         <circle cx="180" cy="180" r="101" fill="none" stroke="#417c9b" strokeWidth="1"/>
       </svg>
       <span className="crossing-wheel-pointer"/>
-      <span className="crossing-wheel-hub">{landed ?? '≈'}</span>
+      <span className="crossing-wheel-hub">{landed ?? <img src="/ocean-pulse.svg" alt="SurfQuest logo"/>}</span>
     </div>
     <div>
       <h3 id="crossing-wheel-title">Offline roulette</h3>
