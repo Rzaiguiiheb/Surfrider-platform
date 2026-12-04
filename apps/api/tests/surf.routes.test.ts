@@ -5,12 +5,12 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { createSurfRouter } from '../src/routes/surf.js';
 
-function app() {
+function app(fetchForecast: typeof fetch = vi.fn(async () => new Response('unavailable', { status: 503 })) as typeof fetch) {
   const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'server-id', ...data, createdAt: new Date() }));
   const findMany = vi.fn(async () => []);
   const database = { surfSession: { create, findMany } } as unknown as PrismaClient;
   const api = express(); api.use(express.json());
-  api.use('/api/surf', createSurfRouter({ database, verifyToken: async token => { if (token !== 'valid') throw new Error(); return { subject: 'account-a' }; }, fetchForecast: vi.fn(async () => new Response('unavailable', { status: 503 })) as typeof fetch }));
+  api.use('/api/surf', createSurfRouter({ database, verifyToken: async token => { if (token !== 'valid') throw new Error(); return { subject: 'account-a' }; }, fetchForecast }));
   return { api, create, findMany };
 }
 describe('surf API', () => {
@@ -38,6 +38,55 @@ describe('surf API', () => {
     const { api } = app();
     expect((await request(api).get('/api/surf/spots/unknown/forecast')).status).toBe(404);
     expect((await request(api).get('/api/surf/spots/biarritz/forecast')).status).toBe(502);
+  });
+  it('requests coastal weather and marine models for the same selected spot', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async input => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get('latitude')).toBe('36.887');
+      expect(url.searchParams.get('longitude')).toBe('10.349');
+      expect(url.searchParams.get('timezone')).toBe('GMT');
+      if (url.hostname === 'marine-api.open-meteo.com') {
+        expect(url.pathname).toBe('/v1/marine');
+        expect(url.searchParams.get('current')).toContain('sea_surface_temperature');
+        return Response.json({ current: { time: '2026-12-04T06:00', wave_height: 0, wave_period: 8 } });
+      }
+      expect(url.hostname).toBe('api.open-meteo.com');
+      expect(url.pathname).toBe('/v1/forecast');
+      expect(url.searchParams.get('current')).toContain('wind_gusts_10m');
+      expect(url.searchParams.get('wind_speed_unit')).toBe('kmh');
+      expect(url.searchParams.get('hourly')).toBe('temperature_2m,relative_humidity_2m,wind_speed_10m');
+      return Response.json({
+        current: { time: '2026-12-04T06:15', temperature_2m: 18, wind_speed_10m: 15 },
+        hourly: {
+          time: ['2026-12-04T06:00', '2026-12-04T07:00', '2026-12-04T08:00'],
+          temperature_2m: [18, 19, 20], relative_humidity_2m: [70, 63], wind_speed_10m: [15, 0, 10],
+        },
+      });
+    });
+    const response = await request(app(fetcher).api).get('/api/surf/spots/la-marsa/forecast');
+    expect(response.status).toBe(200);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body.current).toMatchObject({ time: '2026-12-04T06:00', wave_height: 0, swell_wave_height: null });
+    expect(response.body.weather).toMatchObject({ time: '2026-12-04T06:15', temperature_2m: 18, wind_speed_10m: 15, wind_gusts_10m: null });
+    expect(response.body.hourly).toEqual([
+      { time: '2026-12-04T07:00', temperature_2m: 19, relative_humidity_2m: 63, wind_speed_10m: 0 },
+      { time: '2026-12-04T08:00', temperature_2m: 20, relative_humidity_2m: null, wind_speed_10m: 10 },
+    ]);
+  });
+  it('keeps a working feed when the other is missing or invalid', async () => {
+    for (const missing of ['weather', 'marine']) {
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(async input => {
+        const marine = new URL(String(input)).pathname === '/v1/marine';
+        if (marine && missing === 'marine') return Response.json({ current: { time: 'bad', wave_height: 1 } });
+        if (!marine && missing === 'weather') throw new Error('Connection error');
+        return Response.json({ current: { time: '2026-12-04T06:00', ...(marine ? { wave_height: 1 } : { temperature_2m: 20 }) } });
+      });
+      const response = await request(app(fetcher).api).get('/api/surf/spots/hammamet/forecast');
+      expect(response.status).toBe(200);
+      expect(response.body[missing === 'marine' ? 'current' : 'weather']).toBeNull();
+      expect(response.body[missing === 'marine' ? 'weather' : 'current']).not.toBeNull();
+    }
   });
   it('requires authentication and validates the idempotency key', async () => {
     const { api, create } = app();

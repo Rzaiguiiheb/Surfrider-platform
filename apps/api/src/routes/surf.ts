@@ -19,6 +19,61 @@ const sessionSchema = z.object({ clientId: z.string().uuid(), spot: z.string().t
 const decisionSchema = z.object({ clientId: z.string().uuid(), source: z.string().trim().min(1).max(200), metric: z.string().trim().min(1).max(100), originalValue: z.number().finite(), proposedValue: z.number().finite(), action: z.enum(['accept', 'reject']), reason: z.string().trim().max(500).default('') }).strict();
 const failure = (code: string, message: string) => ({ error: { code, message } });
 
+const marineForecast = {
+  endpoint: 'https://marine-api.open-meteo.com/v1/marine',
+  fields: ['wave_height', 'wave_period', 'swell_wave_height', 'sea_surface_temperature'],
+};
+const coastalWeather = {
+  endpoint: 'https://api.open-meteo.com/v1/forecast',
+  fields: ['temperature_2m', 'wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m'],
+  hourlyFields: ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m'],
+  units: { temperature_unit: 'celsius', wind_speed_unit: 'kmh' },
+};
+const currentSection = z.object({ current: z.record(z.unknown()), hourly: z.record(z.unknown()).optional().catch(undefined) });
+const utcModelTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
+
+const reading = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+function nextWeatherHours(hourly: Record<string, unknown> | undefined, currentTime: string) {
+  if (!Array.isArray(hourly?.time)) return [];
+  const at = (values: unknown, index: number) => Array.isArray(values) ? reading(values[index]) : null;
+  const cutoff = Date.parse(currentTime + 'Z');
+  return hourly.time.flatMap((time: unknown, index) => {
+    if (typeof time !== 'string' || !utcModelTime.test(time) || !(Date.parse(time + 'Z') > cutoff)) return [];
+    const values = {
+      temperature_2m: at(hourly.temperature_2m, index),
+      relative_humidity_2m: at(hourly.relative_humidity_2m, index),
+      wind_speed_10m: at(hourly.wind_speed_10m, index),
+    };
+    return Object.values(values).some(value => value !== null) ? [{ time, ...values }] : [];
+  }).slice(0, 6);
+}
+
+async function fetchModel(
+  fetcher: typeof fetch,
+  spot: { latitude: number; longitude: number },
+  model: { endpoint: string; fields: string[]; hourlyFields?: string[]; units?: Record<string, string> },
+) {
+  const url = new URL(model.endpoint);
+  url.search = new URLSearchParams({
+    latitude: String(spot.latitude), longitude: String(spot.longitude),
+    current: model.fields.join(','), timezone: 'GMT', ...model.units,
+    ...(model.hourlyFields ? { hourly: model.hourlyFields.join(','), forecast_days: '2' } : {}),
+  }).toString();
+  try {
+    const response = await fetcher(url.toString(), { signal: AbortSignal.timeout(7500) });
+    if (!response.ok) return null;
+    const parsed = currentSection.safeParse(await response.json());
+    if (!parsed.success) return null;
+    const { current } = parsed.data;
+    const time = current.time;
+    if (typeof time !== 'string' || !utcModelTime.test(time) || !Number.isFinite(Date.parse(time + 'Z'))) return null;
+    const values = Object.fromEntries(model.fields.map(field => [field, reading(current[field])]));
+    if (Object.values(values).every(value => value === null)) return null;
+    return { values: { time, ...values }, hourly: model.hourlyFields ? nextWeatherHours(parsed.data.hourly, time) : [] };
+  } catch { return null; }
+}
+
 export function createSurfRouter(deps: { database: PrismaClient; verifyToken: TokenVerifier; fetchForecast?: typeof fetch }) {
   const router = Router();
   router.get('/products', (req, res) => {
@@ -32,15 +87,21 @@ export function createSurfRouter(deps: { database: PrismaClient; verifyToken: To
   router.get('/spots/:id/forecast', async (req, res) => {
     const spot = spots.find(s => s.id === req.params.id);
     if (!spot) { res.status(404).json(failure('NOT_FOUND', 'Spot not found.')); return; }
-    const params = new URLSearchParams({ latitude: String(spot.latitude), longitude: String(spot.longitude), current: 'wave_height,wave_period,swell_wave_height,sea_surface_temperature', timezone: 'GMT' });
-    try {
-      const response = await (deps.fetchForecast ?? fetch)('https://marine-api.open-meteo.com/v1/marine?' + params, { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error('Provider error');
-      const result: unknown = await response.json();
-      const parsed = z.object({ current: z.object({ time: z.string().min(1), wave_height: z.number().finite().nullable().optional(), wave_period: z.number().finite().nullable().optional(), swell_wave_height: z.number().finite().nullable().optional(), sea_surface_temperature: z.number().finite().nullable().optional() }) }).safeParse(result);
-      if (!parsed.success || !Object.values(parsed.data.current).some(value => typeof value === 'number')) throw new Error('Invalid provider response');
-      res.json({ spot, source: 'Open-Meteo Marine', retrievedAt: new Date().toISOString(), timezone: 'GMT', units: { wave_height: 'm', wave_period: 's', swell_wave_height: 'm', sea_surface_temperature: '°C' }, current: parsed.data.current, notice: 'Model forecast; not a safety assessment.' });
-    } catch { res.status(502).json(failure('FORECAST_UNAVAILABLE', 'Forecast is temporarily unavailable.')); }
+    const fetcher = deps.fetchForecast ?? fetch;
+    const [current, weather] = await Promise.all([
+      fetchModel(fetcher, spot, marineForecast),
+      fetchModel(fetcher, spot, coastalWeather),
+    ]);
+    if (!current && !weather) {
+      res.status(502).json(failure('FORECAST_UNAVAILABLE', 'Forecast is temporarily unavailable.'));
+      return;
+    }
+    res.set('Cache-Control', 'no-store').json({
+      spot, source: 'Open-Meteo Marine', weatherSource: 'Open-Meteo Weather',
+      retrievedAt: new Date().toISOString(), timezone: 'GMT',
+      units: { wave_height: 'm', wave_period: 's', swell_wave_height: 'm', sea_surface_temperature: '°C', temperature_2m: '°C', wind_speed_10m: 'km/h', wind_gusts_10m: 'km/h', wind_direction_10m: '°', relative_humidity_2m: '%' },
+      current: current?.values ?? null, weather: weather?.values ?? null, hourly: weather?.hourly ?? [], notice: 'Model forecast; not a safety assessment.',
+    });
   });
   const authenticate = createBearerAuthenticator(deps.verifyToken);
   router.use('/sessions', async (req, res, next) => { try { res.locals.identity = await authenticate(req.header('authorization')); next(); } catch { res.status(401).json(failure('AUTHENTICATION_REQUIRED', 'A valid access token is required.')); } });
