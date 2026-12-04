@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { monitorReachability, type ReachabilityMonitor } from './reachability';
+import { connectionProbePath, monitorReachability, type ReachabilityMonitor } from './reachability';
 
 const monitors: ReachabilityMonitor[] = [];
 afterEach(() => {
@@ -23,6 +23,33 @@ function setup(fetcher: typeof fetch) {
 }
 
 describe('app reachability', () => {
+  it('checks internet access for local and LAN builds without adding an upstream dependency to hosted pages', () => {
+    for (const host of ['localhost', '127.0.0.1', '[::1]', '192.168.1.4', '10.0.0.14', '172.24.1.6', 'surf-demo.local']) {
+      expect(connectionProbePath(host)).toBe('/health/internet');
+    }
+    for (const host of ['surfquest.example.com', '172.32.1.6', '127.0.0.1.example.com', '203.0.113.8']) {
+      expect(connectionProbePath(host)).toBe('/health/live');
+    }
+  });
+  it('rechecks internet access even when localhost and the browser network flag stay available', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async () => Response.json({ status: 'ok' }))
+      .mockImplementationOnce(async () => Response.json({ status: 'unreachable' }, { status: 503 }))
+      .mockImplementationOnce(async () => Response.json({ status: 'ok' }));
+    const monitor = monitorReachability(vi.fn(), {
+      eventTarget: new EventTarget(), visibilityTarget: new EventTarget(), browserOnline: () => true,
+      visible: () => true, fetcher, hostname: 'localhost', intervalMs: 1000,
+    });
+    monitors.push(monitor);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(monitor.getState()).toBe('online');
+    expect(fetcher).toHaveBeenCalledWith('/health/internet', expect.objectContaining({ cache: 'no-store' }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(monitor.getState()).toBe('offline');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(monitor.getState()).toBe('online');
+  });
   it('requires an uncached liveness response, detects outages without a browser event, and reconnects', async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockImplementationOnce(async () => Response.json({ status: 'ok' }))

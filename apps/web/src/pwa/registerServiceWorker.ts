@@ -6,7 +6,7 @@ export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
 
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch(() => {
+    void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {
       // Offline reporting remains available in the current tab if registration fails.
     });
   }, { once: true });

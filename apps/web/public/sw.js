@@ -1,5 +1,5 @@
 /* Ocean Pulse app-shell cache. Bump this name when changing cache policy. */
-const CACHE_NAME = "ocean-pulse-shell-v9";
+const CACHE_NAME = "ocean-pulse-shell-v10";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg", "/surfquest-ocean.png", "/surfquest-gear.png", "/surfquest-session.png", "/surfquest-coast.png", "/crossing-roulette.webp"];
 
 async function precacheProductionChunks(cache) {
@@ -43,7 +43,13 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(APP_SHELL);
+        await Promise.all(APP_SHELL.map(async (path) => {
+          const url = new URL(path, self.location.origin);
+          url.searchParams.set("shell", CACHE_NAME);
+          const response = await fetch(url, { cache: "no-store" });
+          if (!response.ok) throw new Error("Offline app-shell asset unavailable: " + path);
+          await cache.put(path, response);
+        }));
         await precacheProductionChunks(cache);
         await self.skipWaiting();
       })
@@ -73,8 +79,9 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match("/index.html");
+      fetch(request, { cache: "no-store" }).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match("/index.html");
         return cached || Response.error();
       })
     );

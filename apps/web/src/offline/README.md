@@ -42,6 +42,14 @@ It bypasses API, health, authentication and admin routes, and any request with
 an Authorization header. Authenticated data and tokens are never cached.
 Offline first-visit/login still requires a prior successful online app load.
 
+The badge checks actual app reachability. On localhost and common LAN
+addresses, it also uses an uncached server response from /health/internet:
+the server makes a short, shared HTTPS check to the public Open-Meteo site
+(no coordinates, account data, API key, or weather request are sent by that
+probe). Hosted builds continue to check /health/live. Reload the app once
+online after an update so the new service worker can install before going
+offline.
+
 ## Integration dependencies
 
 - Issue #6 must freeze the shared request/response and auth adapter contracts.

@@ -11,6 +11,7 @@ import { createOidcTokenVerifier, type TokenVerifier } from "./auth/token-verifi
 export type AppDependencies = {
  checkDatabase?:()=>Promise<void>;
  healthCheckTimeoutMs?:number;
+ fetchInternet?:typeof fetch;
  reportService?:ReportService;
  verifyToken?:TokenVerifier;
  adminSubjects?:ReadonlySet<string>;
@@ -21,7 +22,7 @@ export function createApp(dependencies:AppDependencies={}) {
  const checkDatabase=dependencies.checkDatabase??(async()=>{await prisma.$queryRaw`SELECT 1`;});
  app.disable("x-powered-by");
  app.use(express.json({limit:"32kb"}));
- app.use("/health",createHealthRouter({checkDatabase,timeoutMs:dependencies.healthCheckTimeoutMs??2000}));
+ app.use("/health",createHealthRouter({checkDatabase,timeoutMs:dependencies.healthCheckTimeoutMs??2000,fetchInternet:dependencies.fetchInternet??fetch}));
  const configured=[process.env.AUTH_ISSUER,process.env.AUTH_AUDIENCE,process.env.AUTH_JWKS_URL].every(Boolean);
  const verifyToken=dependencies.verifyToken??(configured
   ? createOidcTokenVerifier({issuer:process.env.AUTH_ISSUER!,audience:process.env.AUTH_AUDIENCE!,jwksUrl:process.env.AUTH_JWKS_URL!})

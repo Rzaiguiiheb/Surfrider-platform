@@ -14,6 +14,19 @@ interface ReachabilityOptions {
   fetcher?: typeof fetch;
   intervalMs?: number;
   timeoutMs?: number;
+  hostname?: string;
+}
+
+export function connectionProbePath(hostname: string): string {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+      host === '[::1]' || host === '::1' || host === '0.0.0.0') return '/health/internet';
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+    const [a, b, c, d] = host.split('.').map(Number);
+    if (a != null && b != null && c != null && d != null && [a, b, c, d].every(n => n <= 255) &&
+        (a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168))) return '/health/internet';
+  }
+  return '/health/live';
 }
 
 /** An active tab checks the live app, rather than trusting the network-interface flag. */
@@ -26,9 +39,12 @@ export function monitorReachability(
     visible = () => document.visibilityState === 'visible',
     fetcher = fetch,
     intervalMs = 8_000,
-    timeoutMs = 3_000,
+    timeoutMs,
+    hostname = typeof location === 'undefined' ? '' : location.hostname,
   }: ReachabilityOptions = {},
 ): ReachabilityMonitor {
+  const probePath = connectionProbePath(hostname);
+  const deadlineMs = timeoutMs ?? (probePath === '/health/internet' ? 7_500 : 3_000);
   let state: ReachabilityState = browserOnline() ? 'checking' : 'offline';
   let disposed = false;
   let flight: { controller: AbortController; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -60,7 +76,7 @@ export function monitorReachability(
     const controller = new AbortController();
     const timer = setTimeout(() => {
       if (flight?.controller === controller) offline();
-    }, timeoutMs);
+    }, deadlineMs);
     flight = { controller, timer };
 
     const complete = (reachable: boolean) => {
@@ -72,7 +88,7 @@ export function monitorReachability(
 
     void (async () => {
       try {
-        const response = await fetcher('/health/live', {
+        const response = await fetcher(probePath, {
           cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal,
         });
         const body: unknown = response.ok ? await response.json() : null;
