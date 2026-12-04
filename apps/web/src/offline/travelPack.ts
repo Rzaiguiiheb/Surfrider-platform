@@ -1,5 +1,7 @@
 import {
+  saveQuizProgress,
   travelOfflineDatabase,
+  type QuizProgressRecord,
   type TravelContentRecord,
   type TravelOfflineDatabase,
   type TravelPackSummary,
@@ -160,4 +162,61 @@ export async function prepareTraversal<
   };
   await database.packSummaries.put(summary);
   return summary;
+}
+
+
+export interface QuizAnswerCacheOptions {
+  cacheStorage: Pick<CacheStorage, "open">;
+  origin: string;
+  database?: TravelOfflineDatabase;
+  cacheName?: string;
+}
+
+function quizAnswerCacheKey(
+  record: Pick<QuizProgressRecord, "accountId" | "quizId" | "questionId">,
+  origin: string,
+): string {
+  return new URL(
+    "/offline-cache/quiz/" +
+      encodeURIComponent(record.accountId) + "/" +
+      encodeURIComponent(record.quizId) + "/" +
+      encodeURIComponent(record.questionId),
+    origin,
+  ).href;
+}
+
+/** Mirrors a selected family-quiz answer into Cache API as required by Getlink. */
+export async function cacheSelectedQuizAnswer(
+  record: QuizProgressRecord,
+  options: QuizAnswerCacheOptions,
+): Promise<void> {
+  const cache = await options.cacheStorage.open(options.cacheName ?? DEFAULT_CACHE_NAME);
+  const response = new Response(JSON.stringify(record), {
+    headers: { "Content-Type": "application/json" },
+  });
+  await cache.put(quizAnswerCacheKey(record, options.origin), response);
+}
+
+/** IndexedDB remains the source of truth; Cache API is an offline answer mirror. */
+export async function saveQuizAnswerOffline(
+  record: QuizProgressRecord,
+  options: QuizAnswerCacheOptions,
+): Promise<{ savedToIndexedDB: true; cachedInCacheAPI: boolean }> {
+  await saveQuizProgress(record, options.database ?? travelOfflineDatabase);
+  try {
+    await cacheSelectedQuizAnswer(record, options);
+    return { savedToIndexedDB: true, cachedInCacheAPI: true };
+  } catch {
+    return { savedToIndexedDB: true, cachedInCacheAPI: false };
+  }
+}
+
+export async function readCachedQuizAnswer(
+  identity: Pick<QuizProgressRecord, "accountId" | "quizId" | "questionId">,
+  options: QuizAnswerCacheOptions,
+): Promise<QuizProgressRecord | undefined> {
+  const cache = await options.cacheStorage.open(options.cacheName ?? DEFAULT_CACHE_NAME);
+  const response = await cache.match(quizAnswerCacheKey(identity, options.origin));
+  if (!response) return undefined;
+  return (await response.json()) as QuizProgressRecord;
 }
