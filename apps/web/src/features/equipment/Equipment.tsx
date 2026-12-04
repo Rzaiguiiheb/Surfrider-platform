@@ -56,10 +56,16 @@ export default function Equipment() {
       <label>Water temperature (°C)<input type="number" min="-2" max="40" placeholder="Optional" value={temperature} onChange={e => setTemperature(e.target.value)}/></label>
     </div>
     <p className="muted gear-guidance">These optional details help check two things: whether the example surfboard matches its published weight guidance, and whether the wetsuit is rated for your water temperature. Leave either field empty if you do not know it. They do not determine your full equipment needs.</p>
-    <div className="tiles">{catalog.map(product => <article key={product.id}><GearImage category={product.category} name={product.name} url={product.imageUrl}/><h3>{product.name}</h3><strong>{product.price}</strong><p>{product.detail}</p>
-      {product.category === 'surfboard' && weight !== '' && Number(weight) > 0 && Number(weight) <= 300 && <p>{Number(weight) < 65 ? 'Your weight is within Decathlon’s stated beginner range for this board (under 65 kg).' : 'Decathlon lists this board for beginner adults under 65 kg; ask for a more suitable board.'}</p>}
-      {product.category === 'wetsuit' && temperature !== '' && Number(temperature) >= -2 && Number(temperature) <= 40 && <p>{Number(temperature) >= 12 && Number(temperature) <= 17 ? 'Your water temperature is within the listed range for this wetsuit.' : 'Your water temperature is outside the listed 12–17°C range; check alternatives and local advice.'}</p>}
-      <a href={product.url} target="_blank" rel="noreferrer">View at Decathlon <span aria-hidden="true">↗</span></a></article>)}</div>
+    <div className="gear-product-grid">{catalog.map(product => <article className="gear-product-card" key={product.id}>
+      <div className="gear-product-photo"><GearImage category={product.category} name={product.name} url={product.imageUrl}/><span className="gear-product-tag">SURFQUEST · {product.category.toUpperCase()}</span></div>
+      <div className="gear-product-copy">
+        <h3>{product.name}</h3>
+        <p className="gear-product-description">{product.detail}</p>
+        {product.category === 'surfboard' && weight !== '' && Number(weight) > 0 && Number(weight) <= 300 && <p className="gear-product-guidance">{Number(weight) < 65 ? 'Your weight is within Decathlon’s stated beginner range for this board (under 65 kg).' : 'Decathlon lists this board for beginner adults under 65 kg; ask for a more suitable board.'}</p>}
+        {product.category === 'wetsuit' && temperature !== '' && Number(temperature) >= -2 && Number(temperature) <= 40 && <p className="gear-product-guidance">{Number(temperature) >= 12 && Number(temperature) <= 17 ? 'Your water temperature is within the listed range for this wetsuit.' : 'Your water temperature is outside the listed 12–17°C range; check alternatives and local advice.'}</p>}
+        <div className="gear-product-purchase"><strong className="gear-product-price">{product.price}</strong><a className="gear-buy-button" href={product.url} target="_blank" rel="noreferrer">Buy Now <span aria-hidden="true">↗</span></a></div>
+      </div>
+    </article>)}</div>
     <p className="muted">These links lead to Decathlon’s shop. Surf tokens in this demo cannot be used to pay for real products.</p>
   </section>;
 }
