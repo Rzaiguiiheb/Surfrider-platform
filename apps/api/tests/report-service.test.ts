@@ -8,15 +8,15 @@ const payload={
  category:"plastic",
  description:" Plastic fragments ",
  location:{kind:"coordinates",coordinates:{latitude:36.800001,longitude:10.180009}},
- observedAt:"2026-12-04T10:30:00+01:00"
+ observedAt:"2026-12-03T10:30:00+01:00"
 };
 const row={
  id:"d5c8f51a-bb51-4b95-a7d1-9f7e7c8a1234",
  reporterId,clientReportId:payload.clientReportId,payloadHash:"hash",
  category:"plastic",description:"Plastic fragments",
  location:{kind:"coordinates",coordinates:{latitude:36.8,longitude:10.18001}},
- observedAt:new Date("2026-12-04T09:30:00.000Z"),
- createdAt:new Date("2026-12-04T09:31:00.000Z")
+ observedAt:new Date("2026-12-03T09:30:00.000Z"),
+ createdAt:new Date("2026-12-03T09:31:00.000Z")
 };
 const uniqueConflict=()=>new Prisma.PrismaClientKnownRequestError("Unique constraint failed",{code:"P2002",clientVersion:"test"});
 
@@ -31,7 +31,7 @@ describe("ReportService idempotency",()=>{
   expect(result.replay).toBe(false);
   expect(result.receipt.id).toBe(row.id);
   expect(create.mock.calls[0][0].data.location.coordinates).toEqual({latitude:36.8,longitude:10.18001});
-  expect(create.mock.calls[0][0].data.observedAt.toISOString()).toBe("2026-12-04T09:30:00.000Z");
+  expect(create.mock.calls[0][0].data.observedAt.toISOString()).toBe("2026-12-03T09:30:00.000Z");
  });
  it("returns the original receipt after a unique-key race with the same payload",async()=>{
   const seedCreate=vi.fn().mockResolvedValue(row);
