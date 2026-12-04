@@ -14,8 +14,8 @@ export interface ForegroundSyncController {
  * Runs only while the page is active. It never relies on Background Sync:
  * startup, reconnect, visible-tab, session changes and due retry times trigger it.
  */
-export function startForegroundSync<TPayload extends Record<string, unknown>>(
-  options: SyncOptions<TPayload>,
+export function startForegroundSync(
+  options: SyncOptions,
   subscribeSession?: (listener: () => void) => () => void,
 ): ForegroundSyncController {
   let stopped = false;
