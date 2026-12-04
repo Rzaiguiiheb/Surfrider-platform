@@ -93,26 +93,37 @@ export async function prepareTraversal<
     })));
   });
 
-  const origin = options.origin ?? location.origin;
+  const origin = options.origin ?? (typeof location !== "undefined" ? location.origin : "http://localhost");
   const fetcher = options.fetcher ?? fetch;
   const cacheName = options.cacheName ?? DEFAULT_CACHE_NAME;
-  const cacheStorage = options.cacheStorage ?? caches;
+  const cacheStorage = options.cacheStorage ?? (typeof caches !== "undefined" ? caches : undefined);
   const failedAssetUrls: string[] = [];
   let cachedAssetCount = 0;
 
   if (input.staticAssetUrls.length > 0) {
     let cache: Cache | undefined;
-    try {
-      cache = await cacheStorage.open(cacheName);
-    } catch {
+    if (!cacheStorage) {
       failedAssetUrls.push(...input.staticAssetUrls);
+    } else {
+      try {
+        cache = await cacheStorage.open(cacheName);
+      } catch {
+        failedAssetUrls.push(...input.staticAssetUrls);
+      }
     }
 
     if (cache) {
       for (const assetUrl of input.staticAssetUrls) {
         try {
           const url = new URL(assetUrl, origin);
-          if (url.origin !== origin || !url.pathname.startsWith("/assets/")) {
+          if (
+            url.origin !== origin ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash ||
+            !url.pathname.startsWith("/assets/")
+          ) {
             throw new Error("Only same-origin /assets/ resources may be preloaded.");
           }
           const response = await fetcher(url.href, {
