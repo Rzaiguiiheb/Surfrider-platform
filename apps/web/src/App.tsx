@@ -15,7 +15,9 @@ function subscribe(callback: () => void) {
   return () => { window.removeEventListener('online',callback); window.removeEventListener('offline',callback); };
 }
 const getOnline = () => navigator.onLine;
-const links = [['conditions','Before your surf'],['equipment','Surf gear'],['sessions','My sessions'],['travel','Offline games'],['report','Protect your spot'],['account','Account']] as const;
+const links = [['conditions','The lineup'],['equipment','Surf gear'],['sessions','Surf log'],['travel','The crossing'],['report','Protect a spot'],['account','Account']] as const;
+type Page = typeof links[number][0];
+function currentPage(): Page { const hash = location.hash.slice(1); if (hash === 'queue') return 'report'; return links.some(([id]) => id === hash) ? hash as Page : 'conditions'; }
 export default function App() {
   const online = useSyncExternalStore(subscribe,getOnline,()=>true);
   const [api,setApi] = useState('Not checked');
@@ -23,6 +25,8 @@ export default function App() {
   const account = profile?.accountId ?? null;
   const [refresh,setRefresh] = useState(0);
   const [reconnected,setReconnected] = useState(false);
+  const [page,setPage] = useState<Page>(currentPage);
+  useEffect(()=>{const change=()=>setPage(currentPage());window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change);},[]);
   const sync=useRef<ForegroundSyncController|null>(null);
   useEffect(()=>{const controller=startForegroundSync({getSession:async()=>navigator.onLine?getSyncSession():null},subscribeToSession);sync.current=controller;return()=>{sync.current=null;controller.stop();};},[]);
   useEffect(()=>{const monitor=createConnectivityMonitor(()=>{setReconnected(true);void sync.current?.run().catch(()=>undefined);});return()=>monitor.dispose();},[]);
@@ -37,20 +41,20 @@ export default function App() {
   },[online,refresh]);
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header className="header"><a className="brand" href="#main"><span aria-hidden="true">≈</span> Ocean Pulse</a><span className="connection" role="status">{online?'Network available':'Offline'} · API: {api}</span><button className="header-button" disabled={!online} onClick={()=>setRefresh(v=>v+1)}>Check API</button></header>
-    <nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id}>{label}</a>)}</nav>
+    <header className="header"><a className="brand" href="#conditions"><span aria-hidden="true">≈</span> OCEAN PULSE <small>THE SURF COMPANION</small></a><div className="header-actions"><span className="connection" role="status"><i/> {online?'Online':'Offline mode'}</span><a href="#account">{account?'My account':'Sign in'} ↗</a></div></header>
+    <nav className="navigation" aria-label="Main navigation">{links.map(([id,label],index)=><a key={id} href={'#'+id} aria-current={page===id?'page':undefined}><span>0{index+1}</span> {label}</a>)}</nav>
     <main id="main" tabIndex={-1}>
-      <section className="hero"><p className="eyebrow">YOUR SURF COMPANION</p><h1>Before the waves.<br/>After the ride.</h1><p>Check the conditions, find surf gear, log your sessions and play offline. Help protect the spots you surf.</p><div className="hero-actions"><a className="primary-link" href="#conditions">Check conditions</a><a className="outline-link" href="#sessions">Log a session</a></div></section>
+      <section className="hero"><div className="hero-copy"><p className="eyebrow">✳ &nbsp; YOUR NEXT SESSION STARTS HERE</p><h1>Find your<br/><em>flow.</em></h1><p>Your place to check the ocean, prepare your gear and remember every ride.</p><div className="hero-actions"><a className="primary-link" href="#conditions">Explore the lineup ↗</a><a className="outline-link" href="#sessions">Log a session ↗</a></div></div><div className="hero-art" aria-hidden="true"><div className="sun"/><div className="wave wave-one"/><div className="wave wave-two"/><div className="wave wave-three"/><span>OCEAN PULSE<br/>STAY CLOSE TO THE WATER</span></div></section>
+      <div className="section-heading"><div><p className="eyebrow dark">THE SURF JOURNAL / 0{links.findIndex(([id])=>id===page)+1}</p><h2>{links.find(([id])=>id===page)?.[1]}</h2></div><span>MADE FOR DAYS LIKE THESE ↗</span></div>
       <div className="feature-layout">
-        <div id="conditions"><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
-        <div id="equipment"><Suspense fallback={<p role="status">Loading equipment tools…</p>}><Equipment/></Suspense></div>
-        <div id="account"><Account profile={profile} online={online} onBeforeSignOut={clearPrivateCache}/></div>
-        <div id="sessions"><Suspense fallback={<p role="status">Loading surf log…</p>}><SurfSessions key={account??'guest'} account={account}/></Suspense></div>
-        <div id="report"><ReportForm key={account??'guest'} account={account} onSaved={onSaved}/></div>
-        <div id="queue"><LocalReports key={account??'guest'} account={account}/></div>
+        <div id="conditions" hidden={page!=='conditions'}><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
+        <div id="equipment" hidden={page!=='equipment'}><Suspense fallback={<p role="status">Loading equipment tools…</p>}><Equipment/></Suspense></div>
+        <div id="account" hidden={page!=='account'}><Account profile={profile} online={online} onBeforeSignOut={clearPrivateCache}/><details><summary>Connection details</summary><p>Service: {api}</p><button className="secondary" disabled={!online} onClick={()=>setRefresh(v=>v+1)}>Check connection</button></details></div>
+        <div id="sessions" hidden={page!=='sessions'}><Suspense fallback={<p role="status">Loading surf log…</p>}><SurfSessions key={account??'guest'} account={account}/></Suspense></div>
+        <div id="report" hidden={page!=='report'}><ReportForm key={account??'guest'} account={account} onSaved={onSaved}/><LocalReports key={account??'guest'} account={account}/></div>
         {reconnected&&<aside className="notice" role="status">Connection restored. Pending reports can retry after authentication. <a href="#conditions">Review fresh forecasts</a> <button className="secondary" onClick={()=>setReconnected(false)}>Dismiss</button></aside>}
-        <div id="travel"><Suspense fallback={<p role="status">Loading crossing tools…</p>}><Travel key={account??'guest'} account={account} online={online}/></Suspense></div>
+        <div id="travel" hidden={page!=='travel'}><Suspense fallback={<p role="status">Loading crossing tools…</p>}><Travel key={account??'guest'} account={account} online={online}/></Suspense></div>
       </div>
-    </main><footer>Ocean Pulse · Nuit de l’Info</footer>
+    </main><footer><strong>OCEAN PULSE</strong> &nbsp; · &nbsp; For the waves. For the places we love.</footer>
   </>;
 }
