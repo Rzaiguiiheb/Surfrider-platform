@@ -238,6 +238,50 @@ describe("foreground outbox synchronization", () => {
     expect(operation?.retryAfter).toBeUndefined();
   });
 
+
+  it("treats validation and forbidden responses as terminal without dropping local data", async () => {
+    const database = createDatabase();
+    await saveReportOffline("account-a", "a-400", payload, database);
+    await saveReportOffline("account-a", "b-422", payload, database);
+    await saveReportOffline("account-a", "c-403", payload, database);
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "VALIDATION_ERROR" } }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "VALIDATION_ERROR" } }), { status: 422 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "FORBIDDEN" } }), { status: 403 }));
+
+    const result = await syncPendingReports({
+      getSession: async () => session,
+      fetcher,
+      database,
+    });
+
+    expect(result.failed).toBe(3);
+    expect(result.retried).toBe(0);
+    expect(await listOutbox("account-a", database)).toHaveLength(3);
+    expect((await listLocalReports("account-a", database)).every((row) => row.syncStatus === "failed")).toBe(true);
+  });
+
+  it("honors Retry-After for rate-limited requests within the retry cap", async () => {
+    const database = createDatabase();
+    await saveReportOffline("account-a", "rate-limited-report", payload, database);
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), {
+        status: 429,
+        headers: { "Retry-After": "120" },
+      }),
+    );
+
+    const result = await syncPendingReports({
+      getSession: async () => session,
+      fetcher,
+      database,
+      now: () => Date.parse("2026-12-04T00:00:00.000Z"),
+    });
+
+    expect(result.retried).toBe(1);
+    expect((await listOutbox("account-a", database))[0]?.retryAfter).toBe("2026-12-04T00:02:00.000Z");
+  });
+
   it("does not claim an item before its retry-after time", async () => {
     const database = createDatabase();
     await saveReportOffline("account-a", "report-1", payload, database);
