@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 const url = String(import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const key = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '').trim();
-export const authConfigured = /^https:\/\/[^\s]+$/.test(url) && key.length > 0 && !key.startsWith('sb_secret_');
+export const authConfigured = /^https:\/\/[^\s]+$/.test(url) && key.startsWith('sb_publishable_');
 let clientPromise: Promise<SupabaseClient> | undefined;
 let activeAccount: string | null = null;
 function client(): Promise<SupabaseClient> {
