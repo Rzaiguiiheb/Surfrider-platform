@@ -109,7 +109,10 @@ export async function listOutbox<TPayload = unknown>(
     .toArray()) as Array<OutboxOperation<TPayload>>;
 }
 
-/** Mark an item in-flight and increment attempts in one local transaction. */
+/**
+ * Atomically claim a pending operation. IndexedDB read/write transactions
+ * serialize across tabs, so only one tab can change pending -> syncing.
+ */
 export async function markReportSyncing(
   accountId: string,
   clientReportId: string,
@@ -120,8 +123,9 @@ export async function markReportSyncing(
     const key: CompoundKey = [accountId, clientReportId];
     const report = await database.reports.get(key);
     const operation = await database.outbox.get(key);
-    if (!report || !operation || report.syncStatus === "synced") return false;
+    if (!report || !operation || report.syncStatus !== "pending") return false;
 
+    if (operation.retryAfter && Date.parse(operation.retryAfter) > Date.now()) return false;
     await database.reports.update(key, { syncStatus: "syncing", lastError: undefined });
     await database.outbox.update(key, { attempts: operation.attempts + 1 });
     return true;
@@ -174,6 +178,27 @@ export async function scheduleReportRetry(
       lastError: errorMessage,
     });
     await database.outbox.update(key, { retryAfter });
+  });
+}
+
+/** Pause delivery after 401 without discarding the queued report. */
+export async function releaseReportForAuth(
+  accountId: string,
+  clientReportId: string,
+  errorMessage: string,
+  database: OceanPulseDatabase = offlineDatabase,
+): Promise<void> {
+  requireIdentity(accountId, clientReportId);
+  await database.transaction("rw", database.reports, database.outbox, async () => {
+    const key: CompoundKey = [accountId, clientReportId];
+    const operation = await database.outbox.get(key);
+    if (!operation) return;
+
+    await database.reports.update(key, {
+      syncStatus: "pending",
+      lastError: errorMessage,
+    });
+    await database.outbox.update(key, { retryAfter: undefined });
   });
 }
 
