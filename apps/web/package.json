@@ -9,13 +9,18 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "predev": "npm run build -w @ocean-pulse/shared",
+    "prebuild": "npm run build -w @ocean-pulse/shared",
+    "pretypecheck": "npm run build -w @ocean-pulse/shared",
+    "pretest": "npm run build -w @ocean-pulse/shared"
   },
   "dependencies": {
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "dexie": "4.2.1",
-    "@supabase/supabase-js": "2.119.0"
+    "@supabase/supabase-js": "2.57.4",
+    "@ocean-pulse/shared": "*"
   },
   "devDependencies": {
     "@types/react": "19.1.16",
