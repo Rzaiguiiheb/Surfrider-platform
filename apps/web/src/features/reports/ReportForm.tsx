@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { saveReportOffline } from '../../offline/database';
 import { categories, draftPayload, localDateTime, type ReportDraft } from './draft';
 const initial = (): ReportDraft => ({ category:'plastic', description:'', locationMode:'manual', manual:'', latitude:'', longitude:'', observedAt:localDateTime() });
-export default function ReportForm({ account }: { account: string | null }) {
+export default function ReportForm({ account, onSaved }: { account: string | null; onSaved?: () => void }) {
   const [draft,setDraft] = useState(initial);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
@@ -28,6 +28,7 @@ export default function ReportForm({ account }: { account: string | null }) {
       const id = crypto.randomUUID(); const payload = draftPayload(draft,id);
       saveLock.current = true; setBusy(true);
       await saveReportOffline(account,id,payload);
+      onSaved?.();
       if (active.current) { setDraft(initial()); setMessage('Saved on this device. Pending delivery — not yet received by the server.'); }
     } catch (error) { if (active.current) setMessage(error instanceof Error ? error.message : 'Could not save the report. Your draft is retained.'); }
     finally { saveLock.current = false; if (active.current) setBusy(false); }
