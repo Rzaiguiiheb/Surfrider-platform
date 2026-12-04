@@ -18,6 +18,15 @@ const getOnline = () => navigator.onLine;
 const links = [['conditions','The lineup'],['equipment','Surf gear'],['sessions','Surf log'],['travel','The crossing'],['report','Protect a spot'],['account','Account']] as const;
 type Page = typeof links[number][0];
 function currentPage(): Page { const hash = location.hash.slice(1); if (hash === 'queue') return 'report'; return links.some(([id]) => id === hash) ? hash as Page : 'conditions'; }
+function Surfboard() { return <svg className="surfboard" viewBox="0 0 120 420" aria-hidden="true"><path d="M60 4C102 80 112 300 60 416 8 300 18 80 60 4Z" fill="#fff"/><path d="M60 30V400" stroke="#FF8A5B" strokeWidth="4"/><path d="M26 220H94" stroke="#52E5FF" strokeWidth="14" opacity=".8"/><path d="M60 4C102 80 112 300 60 416" stroke="#DDF6FF" strokeWidth="3" fill="none"/></svg>; }
+function PageIntro({page}: {page: Page}) {
+ if(page==='conditions') return <section className="hero"><div className="hero-copy"><p className="eyebrow">YOUR SURF COMPANION · SINCE FIRST LIGHT</p><h1>Ride Beyond<br/>The <em>Horizon</em></h1><p>Find your next wave, prepare for the ocean and keep the good days close.</p><div className="hero-actions"><a className="primary-link" href="#conditions">Enter the ocean</a><a className="outline-link" href="#sessions">Log your surf</a></div></div><div className="hero-art" aria-hidden="true"/><Surfboard/><span className="hero-caption">SURF MORE. WORRY LESS. ✦</span></section>;
+ if(page==='equipment') return <section className="page-intro gear-intro"><div className="intro-copy"><p className="eyebrow dark">DECATHLON · THE GEAR ROOM</p><h1>Find your<br/><em>perfect fit.</em></h1><p>From your first foam board to the little things that make a big difference.</p><a href="#equipment" className="primary-link">Explore surf gear</a></div><div className="intro-image gear-image" role="img" aria-label="Surfboard and equipment by the ocean"/><span className="floating-stamp" aria-hidden="true">READY FOR<br/>THE WATER ✦</span></section>;
+ if(page==='sessions') return <section className="page-intro log-intro"><div className="intro-image log-image" role="img" aria-label="Surfer walking to the ocean"/><div className="intro-copy"><p className="eyebrow dark">YOUR SURF JOURNAL</p><h1>Every wave<br/><em>has a story.</em></h1><p>Keep the sessions, the saltwater and the moments you want to remember.</p><a className="primary-link" href="#sessions">Write your next chapter</a></div><span className="floating-stamp" aria-hidden="true">GOOD DAYS<br/>IN THE WATER ✦</span></section>;
+ if(page==='travel') return <section className="page-intro crossing-intro"><div className="intro-copy"><p className="eyebrow">GETLINK · OFFLINE CROSSING</p><h1>Keep the<br/><em>good times</em><br/>rolling.</h1><p>Save your favourite spots, take your surf tokens and play even when the signal disappears.</p><a className="primary-link" href="#travel">Play the crossing</a></div><div className="roulette-art" aria-hidden="true"><span>✦</span><div className="roulette-wheel"><b>≈</b></div><i>SPIN INTO THE BLUE · SURFQUEST · </i></div></section>;
+ if(page==='report') return <section className="page-intro protect-intro"><div className="intro-copy"><p className="eyebrow dark">SURFRIDER · OCEAN CARE</p><h1>Love the ocean.<br/><em>Leave it better.</em></h1><p>Protect the places you surf. Share what you see and help keep the coastline beautiful.</p><a className="primary-link" href="#report">Make an observation</a></div><div className="protect-art" aria-hidden="true"><div className="protect-sun"/><div className="protect-sea">≈</div><span>FOR THE WAVES<br/>AND WHAT LIVES BENEATH</span></div></section>;
+ return <section className="page-intro account-intro"><div className="intro-copy"><p className="eyebrow dark">YOUR SPACE</p><h1>Welcome<br/><em>back to shore.</em></h1><p>Sign in to save reports, keep your surf log and prepare your crossing.</p><a className="primary-link" href="#account">Your account</a></div><Surfboard/></section>;
+}
 export default function App() {
   const online = useSyncExternalStore(subscribe,getOnline,()=>true);
   const [api,setApi] = useState('Not checked');
@@ -27,6 +36,13 @@ export default function App() {
   const [reconnected,setReconnected] = useState(false);
   const [page,setPage] = useState<Page>(currentPage);
   useEffect(()=>{const change=()=>setPage(currentPage());window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change);},[]);
+  function navigate(event: React.MouseEvent<HTMLAnchorElement>, destination: Page) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (location.hash !== '#' + destination) history.pushState(null, '', '#' + destination);
+    setPage(destination);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
   const sync=useRef<ForegroundSyncController|null>(null);
   useEffect(()=>{const controller=startForegroundSync({getSession:async()=>navigator.onLine?getSyncSession():null},subscribeToSession);sync.current=controller;return()=>{sync.current=null;controller.stop();};},[]);
   useEffect(()=>{const monitor=createConnectivityMonitor(()=>{setReconnected(true);void sync.current?.run().catch(()=>undefined);});return()=>monitor.dispose();},[]);
@@ -41,11 +57,12 @@ export default function App() {
   },[online,refresh]);
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header className="header"><a className="brand" href="#conditions"><span aria-hidden="true">≈</span> SurfQuest</a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status">{online?'Online':'Offline'}</span><a href="#account">{account?'Account':'Sign in'}</a></div></header>
+    <div className="ocean-atmosphere" aria-hidden="true"><div className="ambient-sun"/><div className="ambient-wave ambient-wave-one"/><div className="ambient-wave ambient-wave-two"/><div className="ambient-wave ambient-wave-three"/><div className="ambient-glints"/></div>
+    <header className="header"><a className="brand" href="#conditions" onClick={event=>navigate(event,'conditions')}><span aria-hidden="true">≈</span> SurfQuest</a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} onClick={event=>navigate(event,id)} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status">{online?'Online':'Offline'}</span><a href="#account" onClick={event=>navigate(event,'account')}>{account?'Account':'Sign in'}</a></div></header>
     <main id="main" tabIndex={-1}>
-      <section className="hero"><div className="hero-copy"><p className="eyebrow">YOUR SURF COMPANION · SINCE FIRST LIGHT</p><h1>Ride Beyond<br/>The <em>Horizon</em></h1><p>Find your next wave, prepare for the ocean and keep the good days close.</p><div className="hero-actions"><a className="primary-link" href="#conditions">Enter the ocean</a><a className="outline-link" href="#sessions">Log your surf</a></div></div><div className="hero-art" aria-hidden="true"><div className="sun"/><div className="wave wave-one"/><div className="wave wave-two"/><div className="wave wave-three"/></div><span className="hero-caption">SURF MORE. WORRY LESS. ✦</span></section>
+      <PageIntro page={page}/>
       <div className="section-heading"><div><p className="eyebrow dark">YOUR SURF JOURNEY</p><h2>{page==='conditions'?<>Where the <em>current</em> takes you</>:links.find(([id])=>id===page)?.[1]}</h2></div><span>MADE FOR DAYS BY THE WATER</span></div>
-      <div className="feature-layout">
+      <div className={'feature-layout feature-' + page}>
         <div id="conditions" hidden={page!=='conditions'}><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
         <div id="equipment" hidden={page!=='equipment'}><Suspense fallback={<p role="status">Loading equipment tools…</p>}><Equipment/></Suspense></div>
         <div id="account" hidden={page!=='account'}><Account profile={profile} online={online} onBeforeSignOut={clearPrivateCache}/><details><summary>Connection details</summary><p>Service: {api}</p><button className="secondary" disabled={!online} onClick={()=>setRefresh(v=>v+1)}>Check connection</button></details></div>
