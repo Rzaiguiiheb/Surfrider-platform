@@ -233,6 +233,16 @@ export async function syncPendingReports<TPayload extends Record<string, unknown
       continue;
     }
 
+    if (response.status === 409) {
+      const conflictCode = errorDetails(body, response.status);
+      const storedCode = conflictCode === "REPORT_IDEMPOTENCY_CONFLICT"
+        ? conflictCode
+        : "UNCLASSIFIED_CONFLICT:" + conflictCode;
+      await markReportFailed(accountId, operation.clientReportId, storedCode, database);
+      failed += 1;
+      continue;
+    }
+
     if (response.status === 408 || response.status === 429 || response.status >= 500) {
       await scheduleReportRetry(
         accountId,
