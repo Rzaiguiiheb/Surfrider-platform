@@ -4,17 +4,12 @@ import Account from './features/auth/Account';
 import ReportForm from './features/reports/ReportForm';
 import LocalReports from './features/reports/LocalReports';
 import { startForegroundSync, type ForegroundSyncController } from './offline/foreground';
-import { createConnectivityMonitor } from './offline/connectivity';
+import { monitorReachability, type ReachabilityMonitor, type ReachabilityState } from './offline/reachability';
 import { clearQuizAnswerCache } from './offline/travelPack';
 const Travel = lazy(() => import('./features/travel/Travel'));
 const Conditions = lazy(() => import('./features/coastal/Conditions'));
 const Equipment = lazy(() => import('./features/equipment/Equipment'));
 const SurfSessions = lazy(() => import('./features/sessions/SurfSessions'));
-function subscribe(callback: () => void) {
-  window.addEventListener('online',callback); window.addEventListener('offline',callback);
-  return () => { window.removeEventListener('online',callback); window.removeEventListener('offline',callback); };
-}
-const getOnline = () => navigator.onLine;
 const links = [['conditions','The lineup'],['equipment','Surf gear'],['sessions','Surf log'],['travel','The crossing'],['report','Protect a spot'],['account','Account']] as const;
 type Page = typeof links[number][0];
 function currentPage(): Page { const hash = location.hash.slice(1); if (hash === 'queue') return 'report'; return links.some(([id]) => id === hash) ? hash as Page : 'conditions'; }
@@ -28,7 +23,9 @@ function PageIntro({page}: {page: Page}) {
  return <section className="page-intro account-intro"><div className="intro-copy"><p className="eyebrow dark">YOUR SPACE</p><h1>Welcome<br/><em>back to shore.</em></h1><p>Sign in to save reports, keep your surf log and prepare your crossing.</p><a className="primary-link" href="#account">Your account</a></div><Surfboard/></section>;
 }
 export default function App() {
-  const online = useSyncExternalStore(subscribe,getOnline,()=>true);
+  const [connectionStatus, setConnectionStatus] = useState<ReachabilityState>(() => navigator.onLine ? 'checking' : 'offline');
+  const online = connectionStatus === 'online';
+  const reachability = useRef<ReachabilityMonitor | null>(null);
   const [api,setApi] = useState('Not checked');
   const profile = useSyncExternalStore(subscribeToSession,getProfile,()=>null);
   const account = profile?.accountId ?? null;
@@ -56,28 +53,47 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   const sync=useRef<ForegroundSyncController|null>(null);
-  useEffect(()=>{const controller=startForegroundSync({getSession:async()=>navigator.onLine?getSyncSession():null},subscribeToSession);sync.current=controller;return()=>{sync.current=null;controller.stop();};},[]);
-  useEffect(()=>{const monitor=createConnectivityMonitor(()=>{setReconnected(true);void sync.current?.run().catch(()=>undefined);});return()=>monitor.dispose();},[]);
+  useEffect(() => {
+    const controller = startForegroundSync({
+      getSession: async () => reachability.current?.getState() === 'online' ? getSyncSession() : null,
+    }, subscribeToSession);
+    sync.current = controller;
+
+    const monitor = monitorReachability((next, previous) => {
+      setConnectionStatus(next);
+      if (next === 'offline') setReconnected(false);
+      if (next === 'online') {
+        if (previous === 'offline') setReconnected(true);
+        // Retry after any in-flight task that saw the connection as offline.
+        void controller.run().then(() => {
+          if (sync.current === controller && reachability.current?.getState() === 'online') return controller.run();
+        }).catch(() => undefined);
+      }
+    });
+    reachability.current = monitor;
+    setConnectionStatus(monitor.getState());
+    return () => { monitor.dispose(); reachability.current = null; sync.current = null; controller.stop(); };
+  }, []);
   function onSaved(){const controller=sync.current;if(controller)void controller.run().then(()=>{if(sync.current===controller)return controller.run();}).catch(()=>undefined);}
   async function clearPrivateCache(id:string){if(typeof caches!=='undefined')await clearQuizAnswerCache(id,caches);}
   useEffect(() => {
-    if (!online) { setApi('Offline'); return; }
+    if (!online) { setApi(connectionStatus === 'checking' ? 'Checking' : 'Offline'); return; }
     let active=true; const controller=new AbortController(); setApi('Checking');
     const timer=window.setTimeout(()=>controller.abort(),4000);
     fetch('/health/ready',{signal:controller.signal,cache:'no-store'}).then(async r=>{ const data=await r.json(); if(active) setApi(r.ok&&data.status==='ready'?'Ready':'Unavailable'); }).catch(()=>{if(active)setApi('Unavailable');}).finally(()=>window.clearTimeout(timer));
     return ()=>{active=false;window.clearTimeout(timer);controller.abort();};
-  },[online,refresh]);
+  },[connectionStatus,online,refresh]);
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <div className="ocean-atmosphere" aria-hidden="true"><div className="ambient-sun"/><div className="ambient-wave ambient-wave-one"/><div className="ambient-wave ambient-wave-two"/><div className="ambient-wave ambient-wave-three"/><div className="ambient-glints"/></div>
-    <header className="header"><a className="brand" href="#conditions" onClick={event=>navigate(event,'conditions')}><span aria-hidden="true">≈</span> SurfQuest</a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} onClick={event=>navigate(event,id)} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status">{online?'Online':'Offline'}</span><a href="#account" onClick={event=>navigate(event,'account')}>{account?'Account':'Sign in'}</a></div></header>
+    <header className="header"><a className="brand" href="#conditions" onClick={event=>navigate(event,'conditions')}><span aria-hidden="true">≈</span> SurfQuest</a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} onClick={event=>navigate(event,id)} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status" title="Connection to SurfQuest">{online ? 'Online' : connectionStatus === 'checking' ? 'Checking…' : 'Offline'}</span><a href="#account" onClick={event=>navigate(event,'account')}>{account?'Account':'Sign in'}</a></div></header>
     <main id="main" tabIndex={-1}>
       <PageIntro key={page} page={page}/>
       <div className="section-heading"><div><p className="eyebrow dark">YOUR SURF JOURNEY</p><h2>{page==='conditions'?<>Where the <em>current</em> takes you</>:links.find(([id])=>id===page)?.[1]}</h2></div><span>MADE FOR DAYS BY THE WATER</span></div>
       <div className={'feature-layout feature-' + page}>
         <div id="conditions" hidden={page!=='conditions'}><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
         <div id="equipment" hidden={page!=='equipment'}><Suspense fallback={<p role="status">Loading equipment tools…</p>}><Equipment/></Suspense></div>
-        <div id="account" hidden={page!=='account'}><Account profile={profile} online={online} onBeforeSignOut={clearPrivateCache}/><details><summary>Connection details</summary><p>Service: {api}</p><button className="secondary" disabled={!online} onClick={()=>setRefresh(v=>v+1)}>Check connection</button></details></div>
+        <div id="account" hidden={page!=='account'}><Account profile={profile} online={online} onBeforeSignOut={clearPrivateCache}/><details><summary>Connection details</summary><p>Service: {api}</p><button className="secondary" onClick={() => { reachability.current?.refresh(); setRefresh(v => v+1); }}>Check connection</button></details></div>
         <div id="sessions" hidden={page!=='sessions'}><Suspense fallback={<p role="status">Loading surf log…</p>}><SurfSessions key={account??'guest'} account={account}/></Suspense></div>
         <div id="report" hidden={page!=='report'}><ReportForm key={account??'guest'} account={account} onSaved={onSaved}/><LocalReports key={account??'guest'} account={account}/></div>
         {reconnected&&<aside className="notice" role="status">Connection restored. Pending reports can retry after authentication. <a href="#conditions">Review fresh forecasts</a> <button className="secondary" onClick={()=>setReconnected(false)}>Dismiss</button></aside>}

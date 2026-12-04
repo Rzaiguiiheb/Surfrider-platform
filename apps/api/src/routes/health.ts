@@ -9,7 +9,7 @@ export function createHealthRouter(dependencies: HealthDependencies): Router {
   const router = Router();
 
   router.get("/live", (_req, res) => {
-    res.status(200).json({ status: "ok" });
+    res.set("Cache-Control", "no-store").status(200).json({ status: "ok" });
   });
 
   router.get("/ready", async (_req, res) => {
