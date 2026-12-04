@@ -1,0 +1,10 @@
+# Frontend + offline + report API integration
+
+This review branch combines PR #19 with snapshots of Iheb's #16/#20 and Alex's report API branch. No original feature branch or integration/m1 was overwritten. Use this PR for consolidation review, not duplicate independent merges.
+
+Implemented: opt-in same-tab local-only profile (subject ID only, no token persistence), Supabase auth-state subscription, shared report schema validation, foreground worker on startup/reconnect/session change/durable save, Vite production manifest, Getlink travel pack and family quiz, private quiz cache removal on sign-out, forecast refresh prompt. Local profile is not authentication or encryption; use only on private devices. Sign-in is required for server delivery. No Data Detective decision endpoint exists yet, so reconnect decision delivery is NOT wired.
+
+## Verify locally
+Use Node 24/npm 11. Run npm install to regenerate the root lockfile, npm run check, docker compose up -d. Configure apps/api/.env with DATABASE_URL and matching AUTH_ISSUER, AUTH_AUDIENCE, AUTH_JWKS_URL and optional ADMIN_SUBJECTS; configure apps/web/.env.local with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY. Use a provisioned Supabase account and asymmetric signing key exposed via JWKS. Set DATABASE_URL in PowerShell for npm run db:migrate:deploy -w @ocean-pulse/api. Start npm run dev:api. Build and run npm run preview -w @ocean-pulse/web for service-worker testing. Sign in, opt into private-device local profile, prepare crossing, record quiz answers and reports, disconnect, reload twice, reconnect, sign in again and verify report receipt and unique database row. Check that sign-out clears quiz mirror and hides private content. Follow docs/getlink-offline-test.md for 35-minute run.
+
+Validation: source changes pushed; no clean install, build, CI, browser/offline run, real authentication, migration or API integration test executed here. Dependency pins and local cache behavior require verification. Root lockfile still missing. No claim of official compliance or production readiness.
