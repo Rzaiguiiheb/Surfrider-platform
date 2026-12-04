@@ -1,0 +1,5 @@
+.hero-art{background:linear-gradient(120deg,#0077ff55,#00d4ff22),url('/surfquest-ocean.png') center 48%/cover no-repeat}
+.hero-art .sun,.hero-art .wave{display:none}
+.hero-copy{animation:surf-arrive .9s ease-out both}
+@keyframes surf-arrive{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.hero-copy{animation:none}}

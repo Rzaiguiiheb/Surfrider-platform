@@ -1,6 +1,6 @@
 /* Ocean Pulse app-shell cache. Bump this name when changing cache policy. */
-const CACHE_NAME = "ocean-pulse-shell-v4";
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg"];
+const CACHE_NAME = "ocean-pulse-shell-v5";
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/ocean-pulse.svg", "/surfquest-ocean.png"];
 
 async function precacheProductionChunks(cache) {
   let manifest;

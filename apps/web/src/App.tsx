@@ -41,11 +41,10 @@ export default function App() {
   },[online,refresh]);
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header className="header"><a className="brand" href="#conditions"><span aria-hidden="true">≈</span> OCEAN PULSE <small>THE SURF COMPANION</small></a><div className="header-actions"><span className="connection" role="status"><i/> {online?'Online':'Offline mode'}</span><a href="#account">{account?'My account':'Sign in'} ↗</a></div></header>
-    <nav className="navigation" aria-label="Main navigation">{links.map(([id,label],index)=><a key={id} href={'#'+id} aria-current={page===id?'page':undefined}><span>0{index+1}</span> {label}</a>)}</nav>
+    <header className="header"><a className="brand" href="#conditions"><span aria-hidden="true">≈</span> SurfQuest</a><nav className="navigation" aria-label="Main navigation">{links.map(([id,label])=><a key={id} href={'#'+id} aria-current={page===id?'page':undefined}>{label}</a>)}</nav><div className="header-actions"><span className="connection" role="status">{online?'Online':'Offline'}</span><a href="#account">{account?'Account':'Sign in'}</a></div></header>
     <main id="main" tabIndex={-1}>
-      <section className="hero"><div className="hero-copy"><p className="eyebrow">✳ &nbsp; YOUR NEXT SESSION STARTS HERE</p><h1>Find your<br/><em>flow.</em></h1><p>Your place to check the ocean, prepare your gear and remember every ride.</p><div className="hero-actions"><a className="primary-link" href="#conditions">Explore the lineup ↗</a><a className="outline-link" href="#sessions">Log a session ↗</a></div></div><div className="hero-art" aria-hidden="true"><div className="sun"/><div className="wave wave-one"/><div className="wave wave-two"/><div className="wave wave-three"/><span>OCEAN PULSE<br/>STAY CLOSE TO THE WATER</span></div></section>
-      <div className="section-heading"><div><p className="eyebrow dark">THE SURF JOURNAL / 0{links.findIndex(([id])=>id===page)+1}</p><h2>{links.find(([id])=>id===page)?.[1]}</h2></div><span>MADE FOR DAYS LIKE THESE ↗</span></div>
+      <section className="hero"><div className="hero-copy"><p className="eyebrow">YOUR SURF COMPANION · SINCE FIRST LIGHT</p><h1>Ride Beyond<br/>The <em>Horizon</em></h1><p>Find your next wave, prepare for the ocean and keep the good days close.</p><div className="hero-actions"><a className="primary-link" href="#conditions">Enter the ocean</a><a className="outline-link" href="#sessions">Log your surf</a></div></div><div className="hero-art" aria-hidden="true"><div className="sun"/><div className="wave wave-one"/><div className="wave wave-two"/><div className="wave wave-three"/></div><span className="hero-caption">SURF MORE. WORRY LESS. ✦</span></section>
+      <div className="section-heading"><div><p className="eyebrow dark">YOUR SURF JOURNEY</p><h2>{page==='conditions'?<>Where the <em>current</em> takes you</>:links.find(([id])=>id===page)?.[1]}</h2></div><span>MADE FOR DAYS BY THE WATER</span></div>
       <div className="feature-layout">
         <div id="conditions" hidden={page!=='conditions'}><Suspense fallback={<p role="status">Loading ocean tools…</p>}><Conditions online={online}/></Suspense></div>
         <div id="equipment" hidden={page!=='equipment'}><Suspense fallback={<p role="status">Loading equipment tools…</p>}><Equipment/></Suspense></div>
@@ -55,6 +54,6 @@ export default function App() {
         {reconnected&&<aside className="notice" role="status">Connection restored. Pending reports can retry after authentication. <a href="#conditions">Review fresh forecasts</a> <button className="secondary" onClick={()=>setReconnected(false)}>Dismiss</button></aside>}
         <div id="travel" hidden={page!=='travel'}><Suspense fallback={<p role="status">Loading crossing tools…</p>}><Travel key={account??'guest'} account={account} online={online}/></Suspense></div>
       </div>
-    </main><footer><strong>OCEAN PULSE</strong> &nbsp; · &nbsp; For the waves. For the places we love.</footer>
+    </main><footer><strong>SurfQuest</strong> &nbsp; · &nbsp; Ride beyond the horizon.</footer>
   </>;
 }
