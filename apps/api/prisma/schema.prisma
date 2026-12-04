@@ -6,3 +6,19 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+model Report {
+  id             String   @id @default(uuid()) @db.Uuid
+  reporterId     String
+  clientReportId String   @db.Uuid
+  payloadHash    String   @db.Char(64)
+  category       String
+  description    String   @db.VarChar(2000)
+  location       Json
+  observedAt     DateTime @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([reporterId, clientReportId], map: "reports_reporter_client_report_id_key")
+  @@index([reporterId, createdAt])
+  @@map("reports")
+}
