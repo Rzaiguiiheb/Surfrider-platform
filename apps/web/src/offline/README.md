@@ -1,30 +1,48 @@
-# Offline report storage
+# Offline report storage and synchronization
 
-This module owns browser-local persistence metadata only. The report payload is
-opaque on purpose; import the approved request/payload type from
-`@ocean-pulse/shared` at the integration boundary once Issue #6 is frozen.
+This module owns browser-local report/outbox persistence and foreground delivery.
+The payload remains an opaque object at the persistence boundary until the
+approved request/response contract in Issue #6 is frozen.
 
-## Required web-workspace dependencies
+## Storage guarantees
 
-- Runtime: `dexie`
-- Tests: `vitest`, `fake-indexeddb`, TypeScript and the workspace's existing test setup
-
-Root workspace and lockfile changes are intentionally left to the Issue #4
-owner. Coordinate dependency additions before merging this branch.
-
-## Guarantees implemented
-
-- Local report and outbox snapshot are written in one IndexedDB transaction.
+- Report and outbox snapshots are written in one IndexedDB transaction.
 - Compound account/report keys isolate the same client ID across accounts.
-- Saved payload snapshots are cloned and duplicate IDs cannot overwrite a report.
-- Server acknowledgement updates the report and deletes the outbox entry in one
-  transaction.
+- Payload snapshots are cloned; duplicate IDs cannot overwrite a report.
+- Server acknowledgement marks the report synced and removes its outbox row
+  atomically.
 - Retry metadata and interrupted-sync recovery preserve the original payload.
 - Terminal failures retain local data and the outbox operation for user review.
+- Pending-only IndexedDB claims prevent two tabs from sending the same item.
+- A two-minute stale-claim lease prevents one active tab's request being reset
+  by another tab's startup recovery.
 
-## Not implemented in this first slice
+## Foreground synchronization
 
-The network worker, authentication adapter, API request/response types,
-backoff policy, service-worker cache rules and UI are integration work. Do not
-cache authenticated API responses or tokens. A browser online event alone is
-not proof that the API is reachable.
+- The session adapter supplies a verified account ID and current access token;
+  tokens are never persisted in IndexedDB.
+- Each report is sent independently to POST /api/reports with the same
+  clientReportId in the body and Idempotency-Key header.
+- 200/201 acknowledgements are accepted only when the server returns the
+  matching clientReportId and a server ID.
+- Network errors, 408, 429 and 5xx retain the operation with bounded
+  exponential backoff and jitter. 401 pauses the run. Validation and conflict
+  responses remain locally available for user attention.
+- A lost acknowledgement retries the same key. The backend must enforce
+  idempotency for one database effect.
+- Triggers are app startup, reconnect, visible-tab and explicit manual calls.
+  No Background Sync guarantee is assumed; a closed app cannot run this worker.
+
+## PWA cache policy
+
+The service worker caches the app shell and same-origin Vite build assets only.
+It bypasses API, health, authentication and admin routes, and any request with
+an Authorization header. Authenticated data and tokens are never cached.
+Offline first-visit/login still requires a prior successful online app load.
+
+## Integration dependencies
+
+- Issue #6 must freeze the shared request/response and auth adapter contracts.
+- Issue #7 must provide POST /api/reports and server-side idempotency.
+- The root workspace, package lockfile and dependency versions remain owned by
+  the Issue #4 integration owner. No new package dependency is required here.
