@@ -9,11 +9,21 @@ const products: CatalogProduct[] = [
   { id: '8882522', category: 'leash', name: 'Decathlon 500 7’ surf leash', price: '€19.99', detail: 'Choose a leash suited to your board and conditions.', url: 'https://www.decathlon.fr/p/leash-surf-7-500-diametre-7mm-noir/355022/c382m8882522' },
   { id: '8504033', category: 'wetsuit', name: 'OLAIAN 100 men’s 4/3 mm surf wetsuit', price: '€94.99', detail: 'Decathlon lists this wetsuit for water temperatures of 12–17°C.', url: 'https://www.decathlon.fr/p/combinaison-surf-100-backzip-neoprene-4-3-mm-homme-noire/302292/c381c177m8504033' },
   { id: '8403090', category: 'boots', name: 'OLAIAN 500 3 mm surf boots', price: '€29.99', detail: 'For colder water and foot protection.', url: 'https://www.decathlon.fr/p/chaussons-surf-bottillons-500-neoprene-zip-3-mm-noir-gris/150594/c1m8403090' },
+
+  { id: '8783788', category: 'surfboard', name: 'OLAIAN foam surfboard 7’ - 500 orange', price: '€139.99', detail: 'A 7-foot foam board designed for smaller waves; check the size and rider guidance.', url: 'https://www.decathlon.fr/p/planche-de-surf-mousse-7-500-orange/309242/c20m8783788' },
+  { id: '8783791', category: 'surfboard', name: 'OLAIAN foam surfboard 7’8” - 500 blue', price: '€159.99', detail: 'A 7’8” foam board with fins and leash included.', url: 'https://www.decathlon.fr/p/planche-de-surf-mousse-7-8-500-bleu/309235/c5m8783791' },
+  { id: '8643796', category: 'surfboard', name: 'OLAIAN reinforced 8’2” 100 L foam surfboard + leash', price: '€299.99', detail: 'A high-volume foam board intended to support adult learners over 65 kg.', url: 'https://www.decathlon.fr/p/surf-mousse-100-renforce-8-2-100-l-leash/332611/m8643796' },
+  { id: '8403218', category: 'wetsuit', name: 'OLAIAN 100 men’s 1.5 mm surf shorty', price: '€24.99', detail: 'A light shorty wetsuit for warmer water above 21°C.', url: 'https://www.decathlon.fr/p/combinaison-surf-shorty-100-neoprene-1-5mm-homme-bleu-marine/170575/c364c218m8403218' },
+  { id: '8646336', category: 'wetsuit', name: 'OLAIAN 900 men’s 4/3 mm surf wetsuit', price: '€139.99', detail: 'A full wetsuit listed for water temperatures of 12–17°C.', url: 'https://www.decathlon.fr/p/combinaison-surf-neoprene-4-3-mm-homme-900-noir/333328/c382m8646336' },
+  { id: '8486156', category: 'boots', name: 'OLAIAN 500 low surf boots 2 mm', price: '€24.99', detail: 'Flexible 2 mm neoprene boots listed for water temperatures of 17–21°C.', url: 'https://www.decathlon.fr/p/chaussons-bas-surf-500-neoprene-2mm-gris-noir/179834/c1m8486156' },
+  { id: '8981450', category: 'poncho', name: 'OLAIAN 500 adult surf poncho - Lumi green', price: '€24.99', detail: 'An absorbent poncho to help you change before and after a surf session.', url: 'https://www.decathlon.fr/p/poncho-de-plage-surf-adulte-a-partir-de-150-cm-500-lumi-vert/348742/c228c48c295m8981450' },
 ];
 
 export default function Equipment() {
   const [catalog, setCatalog] = useState(products);
-  const [catalogSource, setCatalogSource] = useState('Saved example catalogue');
+  const [catalogSource, setCatalogSource] = useState('Curated Decathlon France links (not a live API feed)');
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/surf/products', { signal: controller.signal }).then(async response => {
@@ -28,7 +38,7 @@ export default function Equipment() {
           ? `€${match.price.toFixed(2)}` : product.price;
         return { ...product, name: typeof match.name === 'string' && match.name.trim() ? match.name : product.name, price, imageUrl: productImageUrl(match.imageUrl) };
       });
-      setCatalog(next); setCatalogSource('Catalogue loaded from Ocean Pulse');
+      setCatalog(next); setCatalogSource('Curated Decathlon links (API approval pending)');
     }).catch(() => undefined);
     return () => controller.abort();
   }, []);
@@ -56,7 +66,12 @@ export default function Equipment() {
       <label>Water temperature (°C)<input type="number" min="-2" max="40" placeholder="Optional" value={temperature} onChange={e => setTemperature(e.target.value)}/></label>
     </div>
     <p className="muted gear-guidance">These optional details help check two things: whether the example surfboard matches its published weight guidance, and whether the wetsuit is rated for your water temperature. Leave either field empty if you do not know it. They do not determine your full equipment needs.</p>
-    <div className="gear-product-grid">{catalog.map(product => <article className="gear-product-card" key={product.id}>
+    <div className="field-row gear-search-row">
+      <label>Search products<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search boards, wetsuits, boots…"/></label>
+      <label>Category<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="all">All categories</option><option value="surfboard">Surfboards</option><option value="leash">Leashes</option><option value="wetsuit">Wetsuits</option><option value="boots">Boots</option><option value="poncho">Ponchos</option></select></label>
+    </div>
+    <p className="muted" role="status">{catalog.filter(p => (categoryFilter === 'all' || p.category === categoryFilter) && (p.name.toLowerCase().includes(search.toLowerCase()) || p.detail.toLowerCase().includes(search.toLowerCase()))).length} products found</p>
+    <div className="gear-product-grid">{catalog.filter(product => (categoryFilter === 'all' || product.category === categoryFilter) && (product.name.toLowerCase().includes(search.toLowerCase()) || product.detail.toLowerCase().includes(search.toLowerCase()))).map(product => <article className="gear-product-card" key={product.id}>
       <div className="gear-product-photo"><GearImage category={product.category} name={product.name} url={product.imageUrl}/><span className="gear-product-tag">SURFQUEST · {product.category.toUpperCase()}</span></div>
       <div className="gear-product-copy">
         <h3>{product.name}</h3>
