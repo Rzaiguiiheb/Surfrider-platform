@@ -15,7 +15,8 @@ approved request/response contract in Issue #6 is frozen.
 - Terminal failures retain local data and the outbox operation for user review.
 - Pending-only IndexedDB claims prevent two tabs from sending the same item.
 - A two-minute stale-claim lease prevents one active tab's request being reset
-  by another tab's startup recovery.
+  by another tab's startup recovery; the foreground controller schedules a
+  wake-up at the lease expiry so interrupted work is not left stuck.
 
 ## Foreground synchronization
 
