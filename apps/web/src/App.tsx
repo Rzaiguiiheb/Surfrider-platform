@@ -23,11 +23,11 @@ function PageIntro({page}: {page: Page}) {
    <p className="eyebrow">SURFQUEST · REWARDS & OFFLINE CROSSING</p>
    <h1>The Crossing<br/><em>Reward Room.</em></h1>
    <p>Track your SurfQuest reward points, collect milestone coupons and prepare your crossing. Your progress stays available offline.</p>
-   <div className="crossing-intro-actions"><a className="primary-link" href="#travel-wheel">Play the wheel <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></a><span className="crossing-play-label">Play points only</span></div>
+   <div className="crossing-intro-actions"><a className="primary-link" href="#travel-wheel">View reward progress <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></a><span className="crossing-play-label">Points are never deducted</span></div>
   </div>
   <figure className="crossing-photo-frame">
-   <img src="/crossing-roulette.webp" width={921} height={639} alt="Close-up of a real roulette wheel, showing its metal spindle, numbered pockets and ivory-colored ball"/>
-   <figcaption>Photo: <a href="https://commons.wikimedia.org/wiki/File:Roulette_wheel.jpg" target="_blank" rel="noreferrer">Toni Lozano</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noreferrer">CC BY 2.0</a></figcaption>
+   <img src="/surfquest-ocean.png" width={921} height={639} alt="A surfer riding a wave in the ocean"/>
+   <figcaption>Earn points through your surf sessions and unlock guaranteed rewards</figcaption>
   </figure>
  </section>;
  if(page==='report') return <section className="page-intro protect-intro"><div className="intro-copy"><p className="eyebrow dark">SURFRIDER · OCEAN CARE</p><h1>Love the ocean.<br/><em>Leave it better.</em></h1><p>Protect the places you surf. Share what you see and help keep the coastline beautiful.</p><a className="primary-link" href="#report">Make an observation</a></div><figure className="protect-scene"><div className="protect-photo" role="img" aria-label="A surfer walking along a sunlit shoreline"/><figcaption>FOR THE WAVES AND WHAT LIVES BENEATH <span aria-hidden="true">✦</span></figcaption></figure></section>;
