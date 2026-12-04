@@ -1,24 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import { authConfigured, signIn, signOut } from './session';
-export default function Account({ account, onAccount, online }: { account: string | null; onAccount: (id: string | null) => void; online: boolean }) {
-  const [email,setEmail] = useState('');
-  const [password,setPassword] = useState('');
-  const [busy,setBusy] = useState(false);
-  const [message,setMessage] = useState('');
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy || !online) return;
-    setBusy(true); setMessage('');
-    try { const id = await signIn(email.trim(),password); onAccount(id); setEmail(''); setPassword(''); }
-    catch { setMessage('Sign-in failed. Check your account details and connection.'); }
-    finally { setBusy(false); }
+import { useState,type FormEvent } from 'react';
+import { authConfigured,signIn,signOut,type LocalProfile } from './session';
+export default function Account({profile,online,onBeforeSignOut}:{profile:LocalProfile|null;online:boolean;onBeforeSignOut?:(accountId:string)=>Promise<void>}) {
+  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[remember,setRemember]=useState(Boolean(profile));
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(busy||!online)return;setBusy(true);setMessage('');
+    try{await signIn(email.trim(),password,remember);setEmail('');setPassword('');}catch{setMessage('Sign-in failed. Check credentials and connection.');}finally{setBusy(false);}
   }
-  async function logout() {
-    setBusy(true); setMessage(''); onAccount(null);
-    try { await signOut(); } catch { setMessage('Local access ended; provider sign-out could not be confirmed.'); } finally { setBusy(false); }
-  }
+  async function logout(){setBusy(true);setMessage('');try{const id=profile?.accountId;await signOut();if(id)await onBeforeSignOut?.(id);}catch{setMessage('Local access ended; provider sign-out or cache cleanup could not be confirmed.');}finally{setBusy(false);}}
   return <section className="panel account" aria-labelledby="account-title"><h2 id="account-title">Reporter account</h2>
-    {account ? <><p>Signed in for this session. Local reports stay isolated to your account.</p><button disabled={busy} className="secondary" onClick={() => void logout()}>Sign out</button></> :
-    !authConfigured ? <p className="muted">Account sign-in is not configured. You can explore and compose a report, but cannot queue it yet.</p> :
-    <form onSubmit={submit}><div className="field-row"><label>Email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required/></label><button disabled={busy || !online}>{busy ? 'Signing in…' : 'Sign in'}</button></div><p className="muted">Use a provisioned reporter account. After a page reload, reconnect and sign in again to access local reports.</p></form>}
+    {profile&&<><p>{profile.authenticated?'Signed in for this session.':'Local-only profile — not authenticated. Reconnect and sign in to send reports.'}</p><button className="secondary" disabled={busy} onClick={()=>void logout()}>Sign out / lock local profile</button></>}
+    {!profile?.authenticated&&(authConfigured?<form onSubmit={submit}><div className="field-row"><label>Email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy||!online}>{busy?'Signing in…':'Sign in'}</button></div><label className="check-line"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>Keep local profile across reloads in this tab (private device only)</label><p className="muted">Local-only access is not authentication or encryption. Anyone with access to this browser profile may inspect local data. Never enable on a shared device; sign out to lock the UI.</p></form>:<p className="muted">Account sign-in is not configured.</p>)}
     <p role="status">{message}</p></section>;
 }
