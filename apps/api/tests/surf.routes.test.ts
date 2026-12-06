@@ -19,7 +19,8 @@ describe('surf API', () => {
     const spots = await request(api).get('/api/surf/spots?q=biarritz');
     expect(spots.body.spots).toHaveLength(1); expect(spots.body.spots[0].id).toBe('biarritz');
     const products = await request(api).get('/api/surf/products?category=wetsuit');
-    expect(products.body.pricesAreLive).toBe(false); expect(products.body.products).toHaveLength(1);
+    expect(products.body.pricesAreLive).toBe(false);
+    expect(products.body.products.map((product: { id: string }) => product.id)).toEqual(['8504033', '8403218', '8646336']);
   });
   it('exposes all coastal points and finds named Tunisian beaches without accents', async () => {
     const { api } = app();
@@ -45,14 +46,21 @@ describe('surf API', () => {
       expect(url.searchParams.get('longitude')).toBe('9.22591');
     }
   });
-  it('provides a distinct product photo URL for each catalogue SKU', async () => {
+  it('returns the full catalogue and validates distinct URLs for products with curated photos', async () => {
     const { api } = app();
     const response = await request(api).get('/api/surf/products');
     expect(response.status).toBe(200);
-    const products: { id: string; imageUrl: string }[] = response.body.products;
-    expect(products.map(product => product.id)).toEqual(['8643795', '8882522', '8504033', '8403090']);
-    expect(new Set(products.map(product => product.imageUrl)).size).toBe(products.length);
-    for (const { imageUrl } of products) {
+    const products: { id: string; imageUrl?: string }[] = response.body.products;
+    expect(products.map(product => product.id)).toEqual([
+      '8643795', '8882522', '8504033', '8403090', '8783788', '8783791',
+      '8643796', '8403218', '8646336', '8486156', '8981450',
+    ]);
+    const photographed = products.filter(
+      (product): product is { id: string; imageUrl: string } => typeof product.imageUrl === 'string',
+    );
+    expect(photographed.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(photographed.map(product => product.imageUrl)).size).toBe(photographed.length);
+    for (const { imageUrl } of photographed) {
       const url = new URL(imageUrl);
       expect(url.protocol).toBe('https:');
       expect(['contents.mediadecathlon.com', 'decathlon.gp']).toContain(url.hostname);
